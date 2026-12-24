@@ -49,10 +49,10 @@ What is **not** here, and why: a saga and a distributed lock library ([ADR-009](
 
 ```mermaid
 flowchart TB
-    Y[Yahoo Finance] --> F
+    Y[Yahoo Finance] --> W
 
     subgraph market[market-data-service]
-        F[MarketDataRefreshService] --> W[PriceWriter]
+        W[PriceWriter]
         subgraph mongo[MongoDB, one transaction]
             P[(market_prices)]
             O[(outbox_events)]
@@ -63,19 +63,19 @@ flowchart TB
         O --> R
     end
 
-    R --> K{{Kafka: market-prices}}
+    R --> K([Kafka topic market-prices])
 
     subgraph portfolio[portfolio-service]
-        PL[PriceUpdatedEventListener] --> PM[(PostgreSQL read model: market_prices)]
+        PL[PriceUpdatedEventListener] --> PM[(PostgreSQL:<br>market_prices)]
     end
     subgraph insight[insight-service]
-        IL[InsightEventListener] --> IR[(Redis: latest prices)]
+        IL[InsightEventListener] --> IR[(Redis:<br>latest prices)]
     end
 
     K --> PL
     K --> IL
-    PL -. cannot be processed .-> D1{{market-prices.DLT}}
-    IL -. cannot be processed .-> D2{{market-prices.insight.DLT}}
+    PL -. cannot be processed .-> D1([market-prices.DLT])
+    IL -. cannot be processed .-> D2([market-prices.insight.DLT])
 ```
 
 `market_prices` in PostgreSQL is a **read model**: `portfolio-service` updates it from these events and calculates
