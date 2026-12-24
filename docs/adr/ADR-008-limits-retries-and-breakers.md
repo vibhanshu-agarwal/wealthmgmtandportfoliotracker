@@ -10,7 +10,7 @@ Three services outside this system can be slow or down: Yahoo Finance (prices), 
 
 - The retry for Yahoo was configured but never ran, and one failed batch threw away all others.
 - The exchange-rate call had no limit for the answer and ran inside a database transaction. A slow rate service could therefore use up the database connections.
-- The OpenAI client had no limit set and repeated failed calls by itself. One question could take longer than the gateway waits.
+- The OpenAI client used its defaults: 60 seconds for each try, and up to three more tries. The gateway gives up after 55 seconds.
 
 ## 2. Decision
 
@@ -20,7 +20,7 @@ Each call gets the protection that fits who is waiting for it.
 |---|---|---|---|---|---|
 | Yahoo, one batch of 50 tickers | Nobody: a daily job | 5 s to connect, 5 s without data | 3, after 5 and 10 s | No | The stored prices stay. The other batches are saved, and the job reports the failure |
 | Exchange rates | A user | 2 s to connect, 3 s for the whole answer | 1 | Opens after 3 failures in a row, for 60 s | Rates up to 24 hours old. Without any, totals are marked as partial |
-| Azure OpenAI | A user | 10 s | 1 | Opens when at least 5 of the last 10 calls failed, for 60 s | An answer without the model |
+| Azure OpenAI | A user | 10 s | 1 | Opens when half of the recent calls failed, for 60 s. It looks at the last 10 and starts to judge after 5 | An answer without the model |
 | Kafka, sending a price event | Nobody: the relay | 10 s to reach Kafka (up to 40 s for the first event of a run), 30 s for delivery | Next relay run | No | The event stays in the outbox ([ADR-007](ADR-007-transactional-outbox.md)) |
 
 The Yahoo retry and both breakers use [Resilience4j](https://resilience4j.readme.io/), called from code and not through annotations. The time limits are settings of each client.
@@ -31,7 +31,9 @@ The Yahoo retry and both breakers use [Resilience4j](https://resilience4j.readme
 
 **Why does Yahoo have no breaker?** A breaker protects many callers from a service that is known to be down. In Azure, Yahoo is called once a day by one job, so there is nobody to protect. A retry is the better tool: the job may take ten minutes, so it can wait for a short failure to pass.
 
-**Which errors are retried or counted?** Only those that can pass: no connection, no answer in time, too many requests (429) and server errors (5xx). A "bad request" would fail again in the same way, and it says nothing about the health of the service.
+**Which errors are retried or counted?** For Yahoo and OpenAI, only those that can pass: no connection, no answer in time, too many requests (429) and server errors (5xx). A "bad request" would fail again in the same way, and it says nothing about the health of the service. The exchange-rate breaker counts every failed fetch. It always sends the same request, so any failure means that there are no rates.
+
+**Why do the two breakers have different rules?** OpenAI is called for every question, so a share of the recent calls says something. An instance needs new exchange rates about once an hour, so ten calls would take most of a day. Three failures in a row are the faster signal.
 
 **Why retry a batch and not the whole refresh?** Yahoo limits how often it is asked. Repeating only what failed keeps the number of requests low.
 
@@ -46,7 +48,7 @@ The Yahoo retry and both breakers use [Resilience4j](https://resilience4j.readme
 - An OpenAI answer that would take longer than 10 seconds is lost, and the user gets the answer without the model.
 - The breakers count per instance. Each new instance has to find out by itself that a service is down.
 - The token for Azure OpenAI comes from Microsoft Entra ID. That call is not covered by the 10 seconds.
-- The parked AWS path (Bedrock) has none of this yet.
+- The Bedrock adapters of the parked AWS path have neither the 10 seconds nor the breaker.
 
 These tests start a service that stalls or fails, and prove the limits:
 [`YahooRetryTest`](../../market-data-service/src/test/java/com/wealth/market/adapter/out/yahoo/YahooRetryTest.java),

@@ -23,6 +23,8 @@ A saga is needed when one user action changes data in several services and a lat
 | Edit holdings | One portfolio | One PostgreSQL transaction and a version check |
 | Price refresh | Prices in MongoDB, then copies in PostgreSQL and Redis | The outbox ([ADR-007](ADR-007-transactional-outbox.md)) and consumers that accept repeated events |
 
+Sign-up stays simple because the gateway writes to the same PostgreSQL database as `portfolio-service`. That ties the two services together. With a database for each service, sign-up would need another solution, and a saga would be one of the candidates.
+
 The price refresh does cross services, but it only goes forward. A published price is a fact. If a consumer cannot take it now, the right answer is to deliver it later, not to take it back.
 
 **When would this change?** With real orders: reserve money, place the order at a broker, then book the holding. If the broker refuses, the reservation must be undone. That is a saga.
