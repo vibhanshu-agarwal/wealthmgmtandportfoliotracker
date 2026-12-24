@@ -9,8 +9,6 @@ public class ExternalMarketDataProperties {
     /** Yahoo Finance query host; override per environment if needed. */
     private String baseUrl = "https://query1.finance.yahoo.com";
     private int timeoutMs = 5000;
-    private int maxRetries = 3;
-    private int backoffMs = 500;
     /** Max symbols per HTTP request to the quote endpoint. */
     private int batchSize = 50;
 
@@ -80,22 +78,6 @@ public class ExternalMarketDataProperties {
 
     public void setTimeoutMs(int timeoutMs) {
         this.timeoutMs = timeoutMs;
-    }
-
-    public int getMaxRetries() {
-        return maxRetries;
-    }
-
-    public void setMaxRetries(int maxRetries) {
-        this.maxRetries = maxRetries;
-    }
-
-    public int getBackoffMs() {
-        return backoffMs;
-    }
-
-    public void setBackoffMs(int backoffMs) {
-        this.backoffMs = backoffMs;
     }
 
     public int getBatchSize() {

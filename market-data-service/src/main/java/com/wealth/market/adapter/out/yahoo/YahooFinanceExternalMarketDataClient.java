@@ -1,7 +1,9 @@
 package com.wealth.market.adapter.out.yahoo;
 
 import com.wealth.market.application.port.out.ExternalMarketDataClient;
-import io.github.resilience4j.retry.annotation.Retry;
+import com.wealth.market.application.port.out.FetchedPrices;
+import io.github.resilience4j.retry.Retry;
+import io.github.resilience4j.retry.RetryRegistry;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import io.netty.channel.ChannelOption;
@@ -27,6 +29,7 @@ public class YahooFinanceExternalMarketDataClient implements ExternalMarketDataC
 
     private final WebClient webClient;
     private final ExternalMarketDataProperties props;
+    private final Retry retry;
     private final MeterRegistry meterRegistry;
 
     // ── Cached Yahoo session (cookie + crumb) ─────────────────────────────────
@@ -39,8 +42,10 @@ public class YahooFinanceExternalMarketDataClient implements ExternalMarketDataC
     private volatile String cookie;
     private volatile String crumb;
 
-    public YahooFinanceExternalMarketDataClient(ExternalMarketDataProperties props, MeterRegistry meterRegistry) {
+    public YahooFinanceExternalMarketDataClient(ExternalMarketDataProperties props, RetryRegistry retries,
+                                                MeterRegistry meterRegistry) {
         this.props = props;
+        this.retry = retries.retry("externalMarketData");
         this.meterRegistry = meterRegistry;
         int timeoutMs = Math.max(1, props.getTimeoutMs());
         Duration timeout = Duration.ofMillis(timeoutMs);
@@ -57,22 +62,27 @@ public class YahooFinanceExternalMarketDataClient implements ExternalMarketDataC
     }
 
     @Override
-    @Retry(name = "externalMarketData")
-    public Map<String, BigDecimal> getLatestPrices(Collection<String> tickers) {
+    public FetchedPrices getLatestPrices(Collection<String> tickers) {
         if (tickers == null || tickers.isEmpty()) {
-            return Collections.emptyMap();
+            return new FetchedPrices(Map.of(), 0);
         }
 
         int batchSize = Math.max(1, props.getBatchSize());
         List<String> tickerList = new ArrayList<>(new LinkedHashSet<>(tickers));
         Map<String, BigDecimal> result = new HashMap<>();
+        int failedBatches = 0;
 
         for (int i = 0; i < tickerList.size(); i += batchSize) {
             List<String> batch = tickerList.subList(i, Math.min(i + batchSize, tickerList.size()));
-            result.putAll(fetchBatch(batch));
+            try {
+                result.putAll(retry.executeSupplier(() -> fetchBatch(batch)));
+            } catch (RuntimeException e) {
+                log.error("Yahoo Finance: no prices for the batch {}. The stored prices stay. cause={}", batch, e.toString());
+                failedBatches++;
+            }
         }
 
-        return result;
+        return new FetchedPrices(result, failedBatches);
     }
 
     private Map<String, BigDecimal> fetchBatch(List<String> tickers) {
@@ -96,16 +106,13 @@ public class YahooFinanceExternalMarketDataClient implements ExternalMarketDataC
         } catch (WebClientResponseException e) {
             meterRegistry.counter("market.data.provider.requests",
                     "provider", props.getProvider(), "outcome", "http_error").increment();
-            log.warn("Yahoo Finance API failed for symbols={} with status={} message={}. " +
-                            "Yahoo Finance API failed, falling back to cached database prices.",
+            log.warn("Yahoo Finance API failed for symbols={} with status={} message={}",
                     symbols, e.getStatusCode(), e.getMessage());
             throw e;
         } catch (Exception e) {
             meterRegistry.counter("market.data.provider.requests",
                     "provider", props.getProvider(), "outcome", "error").increment();
-            log.warn("Yahoo Finance API failed for symbols={} with exception={}. " +
-                            "Yahoo Finance API failed, falling back to cached database prices.",
-                    symbols, e.toString());
+            log.warn("Yahoo Finance API failed for symbols={} with exception={}", symbols, e.toString());
             throw e;
         } finally {
             sample.stop(Timer.builder("market.data.provider.quote.batch")
@@ -134,20 +141,6 @@ public class YahooFinanceExternalMarketDataClient implements ExternalMarketDataC
                     }
                 })
                 .retrieve()
-                .onStatus(status -> status.is5xxServerError(),
-                        clientResponse -> clientResponse.createException().flatMap(error -> {
-                            log.warn("Yahoo Finance API failed with 5xx for symbols={}. " +
-                                            "Yahoo Finance API failed, falling back to cached database prices.",
-                                    symbols);
-                            return Mono.error(error);
-                        }))
-                .onStatus(status -> status.value() == 429,
-                        clientResponse -> clientResponse.createException().flatMap(error -> {
-                            log.warn("Yahoo Finance API rate limited (429) for symbols={}. " +
-                                            "Yahoo Finance API failed, falling back to cached database prices.",
-                                    symbols);
-                            return Mono.error(error);
-                        }))
                 .bodyToMono(YahooQuoteResponse.class)
                 .block();
 

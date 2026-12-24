@@ -8,6 +8,7 @@ import com.wealth.catalog.CatalogEntry;
 import com.wealth.catalog.LifecycleStatus;
 import com.wealth.catalog.SupportedCatalog;
 import com.wealth.market.application.port.out.ExternalMarketDataClient;
+import com.wealth.market.application.port.out.FetchedPrices;
 import com.wealth.market.domain.AssetPrice;
 import com.wealth.market.events.PriceUpdatedEvent;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -78,7 +79,7 @@ class MarketDataRefreshServiceTest {
 
     @Test
     void refreshFailsWhenKafkaWillNeverTakeAnEvent() {
-        when(client.getLatestPrices(List.of("AAPL"))).thenReturn(Map.of("AAPL", BigDecimal.valueOf(150)));
+        when(client.getLatestPrices(List.of("AAPL"))).thenReturn(new FetchedPrices(Map.of("AAPL", BigDecimal.valueOf(150)), 0));
         when(kafkaTemplate.send(eq("market-prices"), eq("AAPL"), any(PriceUpdatedEvent.class)))
                 .thenThrow(new SerializationException("not serializable"));
 
@@ -90,7 +91,7 @@ class MarketDataRefreshServiceTest {
 
     @Test
     void refreshFailsButKeepsThePriceAndTheEventWhenKafkaIsDown() {
-        when(client.getLatestPrices(List.of("AAPL"))).thenReturn(Map.of("AAPL", BigDecimal.valueOf(150)));
+        when(client.getLatestPrices(List.of("AAPL"))).thenReturn(new FetchedPrices(Map.of("AAPL", BigDecimal.valueOf(150)), 0));
         when(kafkaTemplate.send(anyString(), anyString(), any(PriceUpdatedEvent.class)))
                 .thenReturn(CompletableFuture.failedFuture(new TimeoutException("no broker")));
 
@@ -104,11 +105,12 @@ class MarketDataRefreshServiceTest {
     @Test
     void eventsOfAnEarlierRunAreSentEvenWhenYahooFails() {
         outbox.add(List.of(new PriceUpdatedEvent("MSFT", BigDecimal.valueOf(300))));
-        when(client.getLatestPrices(List.of("AAPL"))).thenThrow(new IllegalStateException("Yahoo is down"));
+        when(client.getLatestPrices(List.of("AAPL"))).thenReturn(new FetchedPrices(Map.of(), 1));
         when(kafkaTemplate.send(eq("market-prices"), eq("MSFT"), any(PriceUpdatedEvent.class)))
                 .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
 
-        refreshService.refresh();
+        assertThatThrownBy(refreshService::refresh)
+                .isInstanceOf(IncompleteRefreshException.class).hasMessageContaining("1 batch(es) failed at Yahoo");
 
         assertThat(outbox.waiting()).isZero();
         assertThat(meterRegistry.counter("market.data.refresh.outcome", "result", "provider_error").count()).isEqualTo(1.0);
@@ -117,7 +119,7 @@ class MarketDataRefreshServiceTest {
     @Test
     void aFailureAtYahooIsCountedEvenWhenKafkaFailsToo() {
         outbox.add(List.of(new PriceUpdatedEvent("MSFT", BigDecimal.valueOf(300))));
-        when(client.getLatestPrices(List.of("AAPL"))).thenThrow(new IllegalStateException("Yahoo is down"));
+        when(client.getLatestPrices(List.of("AAPL"))).thenReturn(new FetchedPrices(Map.of(), 1));
         when(kafkaTemplate.send(eq("market-prices"), eq("MSFT"), any(PriceUpdatedEvent.class)))
                 .thenReturn(CompletableFuture.failedFuture(new TimeoutException("no broker")));
 
@@ -174,7 +176,7 @@ class MarketDataRefreshServiceTest {
 
         when(priceStore.find(ticker)).thenReturn(Optional.empty());
         when(external.getLatestPrices(List.of(ticker)))
-                .thenReturn(Map.of(ticker, BigDecimal.valueOf(150)));
+                .thenReturn(new FetchedPrices(Map.of(ticker, BigDecimal.valueOf(150)), 0));
         when(template.send(eq("market-prices"), eq(ticker), org.mockito.ArgumentMatchers.any(PriceUpdatedEvent.class)))
                 .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
 
@@ -208,10 +210,10 @@ class MarketDataRefreshServiceTest {
         when(catalog.providerSymbol("UNI-USD")).thenReturn("UNI7083-USD");
         when(catalog.providerSymbol("AAPL")).thenReturn("AAPL");
         when(priceStore.find(anyString())).thenReturn(Optional.empty());
-        when(external.getLatestPrices(List.of("UNI7083-USD", "AAPL"))).thenReturn(Map.of(
+        when(external.getLatestPrices(List.of("UNI7083-USD", "AAPL"))).thenReturn(new FetchedPrices(Map.of(
                 "UNI7083-USD", new BigDecimal("9.2372"),
                 "UNI-USD", new BigDecimal("0.0002"), // another token under the old symbol
-                "AAPL", BigDecimal.valueOf(150)));
+                "AAPL", BigDecimal.valueOf(150)), 0));
         when(template.send(eq("market-prices"), anyString(), any(PriceUpdatedEvent.class)))
                 .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
 
@@ -238,11 +240,57 @@ class MarketDataRefreshServiceTest {
         when(catalog.providerSymbol("UNI-USD")).thenReturn("UNI7083-USD");
         // Only the old symbol is quoted: that is another token, so nothing is published.
         when(external.getLatestPrices(List.of("UNI7083-USD")))
-                .thenReturn(Map.of("UNI-USD", new BigDecimal("0.0002")));
+                .thenReturn(new FetchedPrices(Map.of("UNI-USD", new BigDecimal("0.0002")), 0));
 
-        newRefreshService(priceStore, external, catalog, template).refresh();
+        assertThatThrownBy(newRefreshService(priceStore, external, catalog, template)::refresh)
+                .isInstanceOf(IncompleteRefreshException.class).hasMessage("no price was updated");
 
         org.mockito.Mockito.verifyNoInteractions(template);
         assertThat(meterRegistry.counter("market.data.refresh.tickers", "outcome", "skipped").count()).isEqualTo(1.0);
+    }
+
+    @Test
+    void aFailedBatchFailsTheRunAfterTheGoodPricesAreSavedAndSent() {
+        trackAppleAndMicrosoft();
+        when(client.getLatestPrices(List.of("AAPL", "MSFT")))
+                .thenReturn(new FetchedPrices(Map.of("AAPL", BigDecimal.valueOf(150)), 1));
+
+        assertThatThrownBy(refreshService::refresh)
+                .isInstanceOf(IncompleteRefreshException.class).hasMessage("1 batch(es) failed at Yahoo");
+
+        verify(kafkaTemplate).send(eq("market-prices"), eq("AAPL"), any(PriceUpdatedEvent.class));
+        assertThat(meterRegistry.counter("market.data.refresh.outcome", "result", "incomplete").count()).isEqualTo(1.0);
+    }
+
+    @Test
+    void aTickerThatCannotBeSavedFailsTheRunButNotTheOthers() {
+        trackAppleAndMicrosoft();
+        when(client.getLatestPrices(List.of("AAPL", "MSFT"))).thenReturn(new FetchedPrices(
+                Map.of("AAPL", BigDecimal.valueOf(150), "MSFT", BigDecimal.valueOf(300)), 0));
+        when(priceStore.find("AAPL")).thenThrow(new IllegalStateException("no MongoDB"));
+
+        assertThatThrownBy(refreshService::refresh)
+                .isInstanceOf(IncompleteRefreshException.class).hasMessage("1 ticker(s) could not be saved");
+
+        verify(kafkaTemplate).send(eq("market-prices"), eq("MSFT"), any(PriceUpdatedEvent.class));
+    }
+
+    @Test
+    void aTickerWithoutAPriceDoesNotFailTheRun() {
+        trackAppleAndMicrosoft();
+        when(client.getLatestPrices(List.of("AAPL", "MSFT")))
+                .thenReturn(new FetchedPrices(Map.of("AAPL", BigDecimal.valueOf(150)), 0));
+
+        refreshService.refresh();
+
+        assertThat(meterRegistry.counter("market.data.refresh.outcome", "result", "completed").count()).isEqualTo(1.0);
+    }
+
+    private void trackAppleAndMicrosoft() {
+        when(supportedCatalog.active()).thenReturn(List.of(
+                new CatalogEntry("AAPL", "Apple", List.of(), "US_EQUITY", "USD", LifecycleStatus.ACTIVE),
+                new CatalogEntry("MSFT", "Microsoft", List.of(), "US_EQUITY", "USD", LifecycleStatus.ACTIVE)));
+        when(kafkaTemplate.send(eq("market-prices"), anyString(), any(PriceUpdatedEvent.class)))
+                .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
     }
 }

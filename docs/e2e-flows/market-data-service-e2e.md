@@ -104,19 +104,24 @@ may differ: the Yahoo lookup uses the configured `providerSymbol`, then maps res
 the application's canonical ticker. Renaming a provider symbol does not rename a holding.
 
 The [Yahoo client](../../market-data-service/src/main/java/com/wealth/market/adapter/out/yahoo/YahooFinanceExternalMarketDataClient.java)
-fetches sequential batches (default 50) and accumulates results before returning. If **any batch
-fails**, the complete fetch throws: even successful
-batches from that fetch are discarded, and the refresh writes/publishes none of their prices.
-The refresh catches this provider failure and returns normally with last-known data unchanged;
-therefore a successful Job exit does not prove prices updated. A missing ticker in a successful
-fetch is skipped, preserving its prior value/time. Per-ticker persistence failures are logged/
-counted and can also leave incomplete coverage.
+fetches the prices in batches of 50, one after the other. A batch that fails for a
+[temporary reason](../../market-data-service/src/main/java/com/wealth/market/adapter/out/yahoo/TemporaryYahooFailure.java)
+(status 429 or 5xx, no connection, no complete answer in time) is tried up to three times, with waits of 5
+and 10 seconds. If it still fails, its tickers keep their stored prices, and **the other batches are saved
+and sent as usual**.
 
 After the Mongo writes, the refresh relays all waiting events, including those of earlier runs and
-also when Yahoo failed. If an event is still waiting or was parked, the Job runner exits 1; the stored
-prices stay, and the next run sends the rest. Azure's Job sets `replica_retry_limit=0` (no Job-level retry), distinct from
-provider/producer internal retries. Always distinguish Job completion from price coverage and
-downstream convergence.
+also when Yahoo failed. The Job runner exits 1 if one of these is true:
+
+- a batch failed at Yahoo,
+- a price could not be saved,
+- no price was updated at all,
+- an event is still waiting or was parked.
+
+What was saved stays saved, and the next run sends the rest. A ticker for which Yahoo has no price keeps its
+old price; it is logged and counted, but does not fail the run. So exit 0 does not prove that every ticker
+has a new price, or that the consumers have caught up. Azure's Job sets `replica_retry_limit=0` (no
+Job-level retry).
 
 For a previously absent ticker the refresh constructs `AssetPrice(ticker, null)` and does not
 assign a quote currency. Its new Mongo document/event therefore has null `quoteCurrency`;
