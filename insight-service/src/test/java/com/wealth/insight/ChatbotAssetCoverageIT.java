@@ -50,7 +50,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * <ol>
  *   <li><b>Redis data layer (req 2.1, 2.2, 3.1, 3.6):</b> {@link MarketDataService} and {@link
  *       InsightEventListener} correctly populate Redis with the latest price, a capped 10-item
- *       history, and ZSET membership — for both plain and suffixed tickers. Includes 24-hour stale
+ *       history, and ZSET membership — for both plain and suffixed tickers. Includes 50-hour stale
  *       pruning and market summary coverage.
  *   <li><b>Real Kafka → listener → Redis pipeline (req 2.1, 2.2, 3.6):</b> publishing a {@link
  *       PriceUpdatedEvent} to the embedded Kafka {@code market-prices} topic and consuming it via
@@ -207,11 +207,11 @@ class ChatbotAssetCoverageIT {
     }
   }
 
-  // ── Layer 1: 24-hour stale pruning (req 3.6) ─────────────────────────────────────────
+  // ── Layer 1: 50-hour stale pruning (req 3.6) ─────────────────────────────────────────
 
   @Test
   void consumerPipeline_staleTickerPruning_removesOldEntries() {
-    long staleScore = System.currentTimeMillis() - (25 * 60 * 60 * 1000L);
+    long staleScore = System.currentTimeMillis() - (51 * 60 * 60 * 1000L);
     redisTemplate
         .opsForZSet()
         .add(RedisPriceWindowStore.TRACKED_TICKERS_KEY, "STALE-TICKER", staleScore);
@@ -220,7 +220,7 @@ class ChatbotAssetCoverageIT {
 
     assertThat(
             redisTemplate.opsForZSet().score(RedisPriceWindowStore.TRACKED_TICKERS_KEY, "STALE-TICKER"))
-        .as("STALE-TICKER must be pruned after 24h TTL")
+        .as("STALE-TICKER must be pruned after 50h TTL")
         .isNull();
     assertThat(redisTemplate.opsForZSet().score(RedisPriceWindowStore.TRACKED_TICKERS_KEY, "AAPL"))
         .isNotNull();

@@ -54,24 +54,25 @@ maintains:
 
 | Redis key | Purpose |
 |---|---|
-| `market:latest:{ticker}` | Latest received price |
+| `market:latest:{ticker}` | Price of the newest observation |
 | `market:obs:{ticker}` | Sorted set of observation timestamp identities, capped at 10 |
 | `market:obs:price:{ticker}` | Hash mapping those timestamps to price strings |
-| `market:tracked-tickers` | Sorted set scored by update **receipt time**, used for bulk inclusion |
+| `market:tracked-tickers` | Sorted set scored by the time of the newest **observation**, used for bulk inclusion |
 | `market:history:{ticker}` | Legacy last-10-price list retained for compatibility |
 
 Observation identity is the ticker plus millisecond-truncated `observedAt`, not the price.
-A replay does not add another observation; a new timestamp at the same price is distinct.
-Undated events update latest/legacy structures but do not invent dated observations.
-The latest key, observation structures and tracked set are separate Redis commands, **not**
-one atomic snapshot or an exactly-once/monotonic-latest guarantee.
+A new timestamp at the same price is distinct. Kafka may deliver an event twice or late, so
+[record-price.lua](../../insight-service/src/main/resources/redis/record-price.lua) writes all keys in
+one step: a repeated event changes nothing, and a late one fills the window without replacing a newer
+price. An undated event counts only while the ticker has no dated observation. An event dated in the
+future by mistake stays the newest until that time has passed.
 
 Trend requires at least two distinct observations and usable prices. It is first-to-last change
 over the stored window (at most 10 prices), **not a 24-hour return**. Legacy-only history has no
 distinct-observation guarantee and yields null trend. The cards label the actual window.
 
-Bulk summaries filter tracked entries using a 24-hour received-update window on read; old entries
-are also pruned on writes. That is not the portfolio's 50-hour observation-age rule. A direct
+Bulk summaries leave out tickers whose newest observation is older than 50 hours, the portfolio's
+rule for stale prices; old entries are also pruned on writes. A direct
 single-ticker read is not subject to the same bulk inclusion filter. Separate Mongo/PostgreSQL/
 Redis views can lag each other; no browser request refreshes Yahoo data.
 

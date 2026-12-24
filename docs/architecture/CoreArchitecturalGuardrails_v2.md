@@ -58,8 +58,8 @@ topics or replay production data.
   afterwards, at least once ([ADR-007](../adr/ADR-007-transactional-outbox.md)). Never write a price
   or an outbox event outside `PriceWriter`. Preserve the distinction between accepted observation,
   completed publication and consumer catch-up.
-- Portfolio monotonic projection/history guards do not establish insight Redis atomicity,
-  universal event-ID dedup or exactly-once delivery.
+- Both consumers tolerate repeated and late price events: portfolio through its projection guards,
+  insight through one Redis script. This is not a universal event-ID dedup or exactly-once delivery.
 - JWT subject injection is not proof of every downstream endpoint's ownership checks.
   The path-ID advisor's source-confirmed
   [IDOR](../todos/backlog/portfolio-advisor-cross-user-authorization/README.md) is CLOSED by route

@@ -12,9 +12,9 @@ import org.springframework.stereotype.Service;
  * Kafka consumer for market price updates.
  *
  * <p>Wave 3 / Task 8.1: forwards the full enriched event to {@link RecordPriceUpdate},
- * which keys observations by {@code (ticker, observedAt)} identity. Old-shape events
- * (missing {@code observedAt}) are still processed — only the latest-price key is updated
- * and no observation is added to the trend window (no receive-time fabrication).
+ * which keys observations by {@code (ticker, observedAt)} identity. An old-shape event
+ * (missing {@code observedAt}) counts only while its ticker has no dated observation. It
+ * never adds one to the trend window (no receive-time fabrication).
  */
 @Service
 public class InsightEventListener {

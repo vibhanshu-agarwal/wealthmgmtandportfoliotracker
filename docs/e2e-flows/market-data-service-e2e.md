@@ -188,7 +188,7 @@ are MongoDB Atlas and Aiven Kafka. A cold API replica delays reads; it does not 
 provider price or establish consumer catch-up. The Mongo health configuration uses a database
 ping, not complete business-flow verification.
 
-Portfolio freshness uses its own configurable 50-hour default and observation time; Redis bulk
-summary inclusion uses a separate 24-hour received-update window. Neither promises prices will
+Portfolio freshness uses its own configurable 50-hour default and observation time; the Redis bulk
+summary uses the same 50 hours and the observation time too. Neither promises prices will
 never exceed 24 hours old. The operator warm-up keeps services awake for a bounded demo session,
 not indefinitely, and does not replace scheduled refresh.
