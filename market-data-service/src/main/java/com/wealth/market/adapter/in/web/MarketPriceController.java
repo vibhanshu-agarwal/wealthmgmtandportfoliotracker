@@ -1,16 +1,13 @@
 package com.wealth.market.adapter.in.web;
 
-import com.wealth.market.adapter.out.persistence.AssetPriceRepository;
+import com.wealth.market.application.port.in.GetPrices;
+import com.wealth.market.domain.PriceChange;
 import com.wealth.market.domain.AssetPrice;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.math.BigDecimal;
-import java.math.MathContext;
-import java.math.RoundingMode;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -56,16 +53,10 @@ public class MarketPriceController {
      */
     static final int MAX_UNFILTERED_RESULTS = 100;
 
-    /**
-     * Tolerance window for labelling a change "WITHIN_24H_WINDOW" (in hours).
-     */
-    private static final long WINDOW_MIN_HOURS = 18;
-    private static final long WINDOW_MAX_HOURS = 36;
+    private final GetPrices getPrices;
 
-    private final AssetPriceRepository assetPriceRepository;
-
-    public MarketPriceController(AssetPriceRepository assetPriceRepository) {
-        this.assetPriceRepository = assetPriceRepository;
+    public MarketPriceController(GetPrices getPrices) {
+        this.getPrices = getPrices;
     }
 
     @GetMapping("/health")
@@ -79,7 +70,7 @@ public class MarketPriceController {
     ) {
         if (tickers == null || tickers.isBlank()) {
             // No filter — return all known prices up to the hard cap.
-            var prices = assetPriceRepository.findAll();
+            var prices = getPrices.all();
             if (prices.size() > MAX_UNFILTERED_RESULTS) {
                 log.warn("getPrices: unfiltered result set ({}) exceeds cap ({}); truncating",
                         prices.size(), MAX_UNFILTERED_RESULTS);
@@ -107,7 +98,7 @@ public class MarketPriceController {
         }
 
         // Fetch found tickers from the data store.
-        Map<String, AssetPrice> found = assetPriceRepository.findByTickerIn(tickerList)
+        Map<String, AssetPrice> found = getPrices.byTickers(tickerList)
                 .stream()
                 .collect(Collectors.toMap(AssetPrice::getTicker, p -> p));
 
@@ -131,35 +122,7 @@ public class MarketPriceController {
     // ── Mapping helper ────────────────────────────────────────────────────────
 
     private MarketPriceDto toDto(AssetPrice price) {
-        BigDecimal changeAbsolute = null;
-        BigDecimal changePercent = null;
-        String changeBasis = null;
-
-        BigDecimal current = price.getCurrentPrice();
-        BigDecimal ref = price.getPreviousReferencePrice();
-        Instant refAt = price.getPreviousReferenceAt();
-
-        if (current != null && ref != null && refAt != null) {
-            changeAbsolute = current.subtract(ref).setScale(4, RoundingMode.HALF_UP);
-
-            if (ref.compareTo(BigDecimal.ZERO) != 0) {
-                changePercent = current.subtract(ref)
-                        .divide(ref, new MathContext(10, RoundingMode.HALF_UP))
-                        .multiply(new BigDecimal("100"))
-                        .setScale(4, RoundingMode.HALF_UP);
-            } else {
-                changePercent = BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP);
-            }
-
-            // Determine the label based on how far back the reference is.
-            long hoursBack = Duration.between(refAt, Instant.now()).toHours();
-            if (hoursBack >= WINDOW_MIN_HOURS && hoursBack <= WINDOW_MAX_HOURS) {
-                changeBasis = "WITHIN_24H_WINDOW";
-            } else {
-                changeBasis = "SINCE_PREVIOUS_SNAPSHOT";
-            }
-        }
-
-        return MarketPriceDto.fromAssetPrice(price, changeAbsolute, changePercent, changeBasis);
+        PriceChange change = PriceChange.of(price, Instant.now());
+        return MarketPriceDto.fromAssetPrice(price, change.absolute(), change.percent(), change.basis());
     }
 }

@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.mongodb.client.MongoClients;
 import com.wealth.market.TestContainerImages;
-import com.wealth.market.domain.AssetPrice;
+import java.util.List;
 import org.bson.Document;
 import org.bson.types.Decimal128;
 import org.junit.jupiter.api.Tag;
@@ -13,22 +13,25 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.SimpleMongoClientDatabaseFactory;
 import org.testcontainers.mongodb.MongoDBContainer;
 
-/** Prices saved before the package move carry the old class name in _class and must still load. */
+/** Prices saved before the package changes carry an old class name in _class and must still load. */
 @Tag("integration")
 class AssetPriceLegacyClassNameIT {
 
     @Test
-    void readsPricesSavedUnderTheOldPackage() {
+    void readsPricesSavedUnderTheOldClassNames() {
         try (var mongo = new MongoDBContainer(TestContainerImages.MONGO)) {
             mongo.start();
             try (var client = MongoClients.create(mongo.getConnectionString())) {
                 var template = new MongoTemplate(new SimpleMongoClientDatabaseFactory(client, "legacy"));
-                template.getCollection("market_prices").insertOne(new Document("_id", "AAPL")
-                        .append("currentPrice", Decimal128.parse("190.25")).append("quoteCurrency", "USD")
-                        .append("_class", "com.wealth.market.AssetPrice"));
-                assertThat(template.findAll(AssetPrice.class)).singleElement()
-                        .satisfies(p -> assertThat(p.getCurrentPrice()).isEqualByComparingTo("190.25"));
-                assertThat(template.findById("AAPL", AssetPrice.class).getQuoteCurrency()).isEqualTo("USD");
+                for (String oldName : List.of("com.wealth.market.AssetPrice", "com.wealth.market.domain.AssetPrice")) {
+                    template.getCollection("market_prices").insertOne(new Document("_id", oldName)
+                            .append("currentPrice", Decimal128.parse("190.25")).append("quoteCurrency", "USD")
+                            .append("_class", oldName));
+                }
+                assertThat(template.findAll(AssetPriceDocument.class)).hasSize(2).allSatisfy(stored -> {
+                    assertThat(stored.toDomain().getCurrentPrice()).isEqualByComparingTo("190.25");
+                    assertThat(stored.toDomain().getQuoteCurrency()).isEqualTo("USD");
+                });
             }
         }
     }

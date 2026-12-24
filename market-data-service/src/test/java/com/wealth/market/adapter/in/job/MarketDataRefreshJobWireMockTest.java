@@ -1,9 +1,10 @@
 package com.wealth.market.adapter.in.job;
 
+import com.wealth.market.adapter.out.kafka.KafkaPriceEventPublisher;
+import com.wealth.market.application.port.out.PriceStore;
 import com.wealth.catalog.CatalogEntry;
 import com.wealth.catalog.LifecycleStatus;
 import com.wealth.catalog.SupportedCatalog;
-import com.wealth.market.adapter.out.persistence.AssetPriceRepository;
 import com.wealth.market.adapter.out.yahoo.ExternalMarketDataProperties;
 import com.wealth.market.adapter.out.yahoo.YahooFinanceExternalMarketDataClient;
 import com.wealth.market.application.port.out.ExternalMarketDataClient;
@@ -67,11 +68,12 @@ class MarketDataRefreshJobWireMockTest {
         return kafkaTemplate;
     }
 
-    private MarketDataRefreshService newRefreshService(AssetPriceRepository repo,
+    private MarketDataRefreshService newRefreshService(PriceStore priceStore,
                                                        ExternalMarketDataClient client,
                                                        SupportedCatalog supportedCatalog,
                                                        KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate) {
-        return new MarketDataRefreshService(repo, client, supportedCatalog, kafkaTemplate, meterRegistry);
+        return new MarketDataRefreshService(priceStore, client, supportedCatalog,
+                new KafkaPriceEventPublisher(kafkaTemplate), meterRegistry);
     }
 
     @Test
@@ -99,8 +101,8 @@ class MarketDataRefreshJobWireMockTest {
 
         ExternalMarketDataClient client = new YahooFinanceExternalMarketDataClient(props, meterRegistry);
 
-        AssetPriceRepository repo = mock(AssetPriceRepository.class);
-        when(repo.findById("AAPL")).thenReturn(Optional.empty());
+        PriceStore priceStore = mock(PriceStore.class);
+        when(priceStore.find("AAPL")).thenReturn(Optional.empty());
 
         SupportedCatalog supportedCatalog = mock(SupportedCatalog.class);
         when(supportedCatalog.active()).thenReturn(List.of(
@@ -108,12 +110,12 @@ class MarketDataRefreshJobWireMockTest {
 
         KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate = mockKafkaTemplate();
         MarketDataRefreshService refreshService =
-                newRefreshService(repo, client, supportedCatalog, kafkaTemplate);
+                newRefreshService(priceStore, client, supportedCatalog, kafkaTemplate);
 
         refreshService.refresh();
 
         ArgumentCaptor<AssetPrice> assetCaptor = ArgumentCaptor.forClass(AssetPrice.class);
-        verify(repo).save(assetCaptor.capture());
+        verify(priceStore).save(assetCaptor.capture());
         assertThat(assetCaptor.getValue().getTicker()).isEqualTo("AAPL");
         assertThat(assetCaptor.getValue().getCurrentPrice()).isEqualByComparingTo("150.0");
 
@@ -138,8 +140,8 @@ class MarketDataRefreshJobWireMockTest {
         ExternalMarketDataClient client = new YahooFinanceExternalMarketDataClient(props, meterRegistry);
 
         AssetPrice existing = new AssetPrice("AAPL", BigDecimal.valueOf(100.0));
-        AssetPriceRepository repo = mock(AssetPriceRepository.class);
-        when(repo.findById("AAPL")).thenReturn(java.util.Optional.of(existing));
+        PriceStore priceStore = mock(PriceStore.class);
+        when(priceStore.find("AAPL")).thenReturn(java.util.Optional.of(existing));
 
         SupportedCatalog supportedCatalog = mock(SupportedCatalog.class);
         when(supportedCatalog.active()).thenReturn(List.of(
@@ -147,17 +149,17 @@ class MarketDataRefreshJobWireMockTest {
 
         KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate = mockKafkaTemplate();
         MarketDataRefreshService refreshService =
-                newRefreshService(repo, client, supportedCatalog, kafkaTemplate);
+                newRefreshService(priceStore, client, supportedCatalog, kafkaTemplate);
 
         refreshService.refresh();
 
-        verify(repo, never()).save(any());
+        verify(priceStore, never()).save(any());
         verifyNoInteractions(kafkaTemplate);
     }
 
     @Test
     void resolveTrackedTickersReturnsActiveCatalogTickers() {
-        AssetPriceRepository repo = mock(AssetPriceRepository.class);
+        PriceStore priceStore = mock(PriceStore.class);
         SupportedCatalog supportedCatalog = mock(SupportedCatalog.class);
         when(supportedCatalog.active()).thenReturn(List.of(
                 new CatalogEntry("AAPL", "Apple", List.of(), "US_EQUITY", "USD", LifecycleStatus.ACTIVE),
@@ -166,10 +168,10 @@ class MarketDataRefreshJobWireMockTest {
         KafkaTemplate<String, PriceUpdatedEvent> kafka = mockKafkaTemplate();
 
         MarketDataRefreshService refreshService = newRefreshService(
-                repo, mock(ExternalMarketDataClient.class), supportedCatalog, kafka);
+                priceStore, mock(ExternalMarketDataClient.class), supportedCatalog, kafka);
 
         assertThat(refreshService.resolveTrackedTickers()).containsExactly("AAPL", "MSFT");
-        verifyNoInteractions(repo);
+        verifyNoInteractions(priceStore);
     }
 
     @Test
@@ -198,9 +200,9 @@ class MarketDataRefreshJobWireMockTest {
 
         ExternalMarketDataClient client = new YahooFinanceExternalMarketDataClient(props, meterRegistry);
 
-        AssetPriceRepository repo = mock(AssetPriceRepository.class);
-        when(repo.findById("AAPL")).thenReturn(Optional.empty());
-        when(repo.findById("MSFT")).thenReturn(Optional.empty());
+        PriceStore priceStore = mock(PriceStore.class);
+        when(priceStore.find("AAPL")).thenReturn(Optional.empty());
+        when(priceStore.find("MSFT")).thenReturn(Optional.empty());
 
         SupportedCatalog supportedCatalog = mock(SupportedCatalog.class);
         when(supportedCatalog.active()).thenReturn(List.of(
@@ -209,11 +211,11 @@ class MarketDataRefreshJobWireMockTest {
 
         KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate = mockKafkaTemplate();
         MarketDataRefreshService refreshService =
-                newRefreshService(repo, client, supportedCatalog, kafkaTemplate);
+                newRefreshService(priceStore, client, supportedCatalog, kafkaTemplate);
 
         refreshService.refresh();
 
-        verify(repo, times(2)).save(any(AssetPrice.class));
+        verify(priceStore, times(2)).save(any(AssetPrice.class));
         verify(kafkaTemplate).send(eq("market-prices"), eq("AAPL"), any(PriceUpdatedEvent.class));
         verify(kafkaTemplate).send(eq("market-prices"), eq("MSFT"), any(PriceUpdatedEvent.class));
         verify(kafkaTemplate).flush();

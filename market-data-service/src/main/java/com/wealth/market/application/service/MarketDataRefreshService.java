@@ -1,8 +1,10 @@
 package com.wealth.market.application.service;
 
+import com.wealth.market.application.port.in.RefreshPrices;
+import com.wealth.market.application.port.out.PriceEventPublisher;
+import com.wealth.market.application.port.out.PriceStore;
 import com.wealth.catalog.CatalogEntry;
 import com.wealth.catalog.SupportedCatalog;
-import com.wealth.market.adapter.out.persistence.AssetPriceRepository;
 import com.wealth.market.application.port.out.ExternalMarketDataClient;
 import com.wealth.market.domain.AssetPrice;
 import com.wealth.market.events.PriceUpdatedEvent;
@@ -11,8 +13,6 @@ import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
-import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.kafka.support.SendResult;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -27,34 +27,34 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 @Service
-public class MarketDataRefreshService {
+public class MarketDataRefreshService implements RefreshPrices {
 
     private static final Logger log = LoggerFactory.getLogger(MarketDataRefreshService.class);
-    private static final String TOPIC = "market-prices";
 
-    private final AssetPriceRepository assetPriceRepository;
+    private final PriceStore priceStore;
     private final ExternalMarketDataClient externalMarketDataClient;
     private final SupportedCatalog supportedCatalog;
-    private final KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate;
+    private final PriceEventPublisher eventPublisher;
     private final MeterRegistry meterRegistry;
 
-    public MarketDataRefreshService(AssetPriceRepository assetPriceRepository,
+    public MarketDataRefreshService(PriceStore priceStore,
                                ExternalMarketDataClient externalMarketDataClient,
                                SupportedCatalog supportedCatalog,
-                               KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate,
+                               PriceEventPublisher eventPublisher,
                                MeterRegistry meterRegistry) {
-        this.assetPriceRepository = assetPriceRepository;
+        this.priceStore = priceStore;
         this.externalMarketDataClient = externalMarketDataClient;
         this.supportedCatalog = supportedCatalog;
-        this.kafkaTemplate = kafkaTemplate;
+        this.eventPublisher = eventPublisher;
         this.meterRegistry = meterRegistry;
     }
 
+    @Override
     public void refresh() {
         MDC.put("marketDataRefreshJobId", UUID.randomUUID().toString());
         Timer.Sample wallClock = Timer.start(meterRegistry);
         Instant started = Instant.now();
-        List<CompletableFuture<SendResult<String, PriceUpdatedEvent>>> sendFutures = new ArrayList<>();
+        List<CompletableFuture<?>> sendFutures = new ArrayList<>();
         try {
             List<String> tickers = resolveTrackedTickers();
             if (tickers.isEmpty()) {
@@ -88,7 +88,7 @@ public class MarketDataRefreshService {
                 }
 
                 try {
-                    AssetPrice assetPrice = assetPriceRepository.findById(ticker)
+                    AssetPrice assetPrice = priceStore.find(ticker)
                             .orElseGet(() -> new AssetPrice(ticker, null));
 
                     BigDecimal previousReferencePrice = assetPrice.getCurrentPrice();
@@ -96,7 +96,7 @@ public class MarketDataRefreshService {
 
                     Instant observedAt = Instant.now();
                     assetPrice.recordNewObservation(newPrice, observedAt);
-                    assetPriceRepository.save(assetPrice);
+                    priceStore.save(assetPrice);
 
                     PriceUpdatedEvent event = new PriceUpdatedEvent(
                             ticker, newPrice,
@@ -106,7 +106,7 @@ public class MarketDataRefreshService {
                             previousReferenceAt);
                     boolean published = false;
                     try {
-                        sendFutures.add(kafkaTemplate.send(TOPIC, ticker, event));
+                        sendFutures.add(eventPublisher.publish(event));
                         published = true;
                     } catch (Exception e) {
                         sendFutures.add(CompletableFuture.failedFuture(e));
@@ -123,7 +123,7 @@ public class MarketDataRefreshService {
             }
 
             if (!sendFutures.isEmpty()) {
-                kafkaTemplate.flush();
+                eventPublisher.flush();
                 CompletableFuture.allOf(sendFutures.toArray(new CompletableFuture[0])).join();
             }
 

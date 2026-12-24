@@ -1,19 +1,15 @@
 package com.wealth.market.application.service;
 
+import com.wealth.market.application.port.in.SeedPrices;
+import com.wealth.market.application.port.out.PriceEventPublisher;
+import com.wealth.market.application.port.out.PriceStore;
+import com.wealth.market.application.port.out.PriceStore.SeedOutcome;
+import com.wealth.market.application.port.out.PriceStore.SeededPrice;
 import com.wealth.market.application.service.SeedTickerRegistry.SeedTicker;
 import com.wealth.market.domain.DeterministicPriceCalculator;
 import com.wealth.market.events.PriceUpdatedEvent;
-import com.mongodb.bulk.BulkWriteResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.data.mongodb.core.BulkOperations;
-import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.core.query.Update;
-import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -32,47 +28,36 @@ import java.util.List;
  * {@code (ticker, userId)} pair yields a byte-identical {@code currentPrice} by construction
  * of {@link DeterministicPriceCalculator}.
  */
-@Service
-@ConditionalOnProperty(prefix = "market-data.seed", name = "enabled", havingValue = "true", matchIfMissing = true)
-public class MarketDataSeedService {
+public class MarketDataSeedService implements SeedPrices {
 
     private static final Logger log = LoggerFactory.getLogger(MarketDataSeedService.class);
-    private static final String COLLECTION = "market_prices";
-    private static final String TOPIC = "market-prices";
 
-    private final MongoTemplate mongoTemplate;
+    private final PriceStore priceStore;
     private final SeedTickerRegistry registry;
-    private final KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate;
+    private final PriceEventPublisher eventPublisher;
 
-    public MarketDataSeedService(MongoTemplate mongoTemplate,
+    public MarketDataSeedService(PriceStore priceStore,
                                  SeedTickerRegistry registry,
-                                 KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate) {
-        this.mongoTemplate = mongoTemplate;
+                                 PriceEventPublisher eventPublisher) {
+        this.priceStore = priceStore;
         this.registry = registry;
-        this.kafkaTemplate = kafkaTemplate;
+        this.eventPublisher = eventPublisher;
     }
 
-    public record SeedResult(int pricesUpserted) {}
-
+    @Override
     public SeedResult seed(String userId) {
-        BulkOperations bulk = mongoTemplate.bulkOps(BulkOperations.BulkMode.UNORDERED, COLLECTION);
         Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         Instant historyObservedAt = now.minus(25, ChronoUnit.HOURS);
 
-        // Collect event payloads while building the bulk operation so that MongoDB and Kafka
-        // use the identical computed price. Events are published only after bulk.execute()
-        // succeeds — this prevents Redis from being hydrated for documents that never persisted.
+        // Collect prices and events together so that the store and the events use the identical
+        // computed price. Events are published only after the store has accepted the prices:
+        // this prevents Redis from being hydrated for documents that never persisted.
+        List<SeededPrice> prices = new ArrayList<>();
         List<PriceUpdatedEvent> pendingEvents = new ArrayList<>();
 
         for (SeedTicker t : registry.active()) {
-            Query q = new Query(Criteria.where("_id").is(t.ticker()));
-            // Capture the computed price once so MongoDB and Kafka use the identical value.
             BigDecimal seededPrice = DeterministicPriceCalculator.compute(t.basePrice(), t.ticker(), userId);
-            Update u = new Update()
-                    .set("currentPrice", seededPrice)
-                    .set("quoteCurrency", t.quoteCurrency())
-                    .set("updatedAt", now);
-            bulk.upsert(q, u);
+            prices.add(new SeededPrice(t.ticker(), seededPrice, t.quoteCurrency(), now));
 
             // compute() never returns null: SeedTickerRegistry rejects a missing basePrice.
             BigDecimal historyPrice = DeterministicPriceCalculator.computeHistory(
@@ -85,14 +70,14 @@ public class MarketDataSeedService {
                     t.ticker(), seededPrice, t.quoteCurrency(), now, null, null));
         }
 
-        BulkWriteResult result = bulk.execute();
+        SeedOutcome outcome = priceStore.seed(prices);
 
-        // MongoDB bulk succeeded — now publish to Kafka (best-effort, consistent with
+        // The prices are stored: now publish (best-effort, consistent with
         // StartupHydrationService; a send failure is logged and does not roll back the seed).
         int published = 0;
         for (PriceUpdatedEvent event : pendingEvents) {
             try {
-                kafkaTemplate.send(TOPIC, event.ticker(), event);
+                eventPublisher.publish(event);
                 published++;
             } catch (Exception e) {
                 log.warn("seed: failed to publish PriceUpdatedEvent for ticker {}: {}",
@@ -100,10 +85,8 @@ public class MarketDataSeedService {
             }
         }
 
-        int upserts = result.getUpserts().size();
-        int modified = result.getModifiedCount();
         log.info("Golden-state market-data seed complete: userId={} upserts={} modified={} matched={} eventsPublished={}",
-                userId, upserts, modified, result.getMatchedCount(), published);
+                userId, outcome.upserts(), outcome.modified(), outcome.matched(), published);
         return new SeedResult(registry.active().size());
     }
 }

@@ -1,6 +1,7 @@
 package com.wealth.market.application.service;
 
-import com.wealth.market.adapter.out.persistence.AssetPriceRepository;
+import com.wealth.market.adapter.out.kafka.KafkaPriceEventPublisher;
+import com.wealth.market.application.port.out.PriceStore;
 import com.wealth.market.domain.AssetPrice;
 import com.wealth.market.events.PriceUpdatedEvent;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,7 +29,7 @@ import static org.mockito.Mockito.*;
  */
 class MarketPriceServiceEnrichmentTest {
 
-    private AssetPriceRepository assetPriceRepository;
+    private PriceStore priceStore;
     @SuppressWarnings("unchecked")
     private KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate;
     private MarketPriceService service;
@@ -36,9 +37,9 @@ class MarketPriceServiceEnrichmentTest {
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
-        assetPriceRepository = mock(AssetPriceRepository.class);
+        priceStore = mock(PriceStore.class);
         kafkaTemplate = mock(KafkaTemplate.class);
-        service = new MarketPriceService(assetPriceRepository, kafkaTemplate);
+        service = new MarketPriceService(priceStore, new KafkaPriceEventPublisher(kafkaTemplate));
     }
 
     // ── First update: no prior price → reference fields null ─────────────────
@@ -47,8 +48,7 @@ class MarketPriceServiceEnrichmentTest {
     void firstUpdate_noPriorPrice_eventHasNullReference() {
         AssetPrice shell = new AssetPrice("AAPL", null);
         shell.setQuoteCurrency("USD");
-        when(assetPriceRepository.findById("AAPL")).thenReturn(Optional.of(shell));
-        when(assetPriceRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(priceStore.find("AAPL")).thenReturn(Optional.of(shell));
 
         service.updatePrice("AAPL", new BigDecimal("195.00"), "USD");
 
@@ -71,8 +71,7 @@ class MarketPriceServiceEnrichmentTest {
     void subsequentUpdate_priorPriceExists_eventHasReference() {
         AssetPrice existing = new AssetPrice("AAPL", new BigDecimal("190.00"));
         existing.setQuoteCurrency("USD");
-        when(assetPriceRepository.findById("AAPL")).thenReturn(Optional.of(existing));
-        when(assetPriceRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(priceStore.find("AAPL")).thenReturn(Optional.of(existing));
 
         service.updatePrice("AAPL", new BigDecimal("195.00"), "USD");
 
@@ -88,8 +87,7 @@ class MarketPriceServiceEnrichmentTest {
 
     @Test
     void updatePrice_withCurrency_eventCarriesCurrency() {
-        when(assetPriceRepository.findById("RELIANCE.NS")).thenReturn(Optional.empty());
-        when(assetPriceRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(priceStore.find("RELIANCE.NS")).thenReturn(Optional.empty());
 
         service.updatePrice("RELIANCE.NS", new BigDecimal("2850.00"), "INR");
 
@@ -105,8 +103,7 @@ class MarketPriceServiceEnrichmentTest {
     void unchangedPrice_stillPublishesEvent() {
         AssetPrice existing = new AssetPrice("BTC-USD", new BigDecimal("67000.00"));
         existing.setQuoteCurrency("USD");
-        when(assetPriceRepository.findById("BTC-USD")).thenReturn(Optional.of(existing));
-        when(assetPriceRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(priceStore.find("BTC-USD")).thenReturn(Optional.of(existing));
 
         service.updatePrice("BTC-USD", new BigDecimal("67000.00"), "USD");
 
@@ -123,8 +120,7 @@ class MarketPriceServiceEnrichmentTest {
 
     @Test
     void legacyOverload_withoutCurrency_stillPublishesEvent() {
-        when(assetPriceRepository.findById("MSFT")).thenReturn(Optional.empty());
-        when(assetPriceRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(priceStore.find("MSFT")).thenReturn(Optional.empty());
 
         // Legacy call site — no currency.
         service.updatePrice("MSFT", new BigDecimal("415.00"));

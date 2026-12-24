@@ -1,9 +1,10 @@
 package com.wealth.market.application.service;
 
+import com.wealth.market.adapter.out.kafka.KafkaPriceEventPublisher;
+import com.wealth.market.application.port.out.PriceStore;
 import com.wealth.catalog.CatalogEntry;
 import com.wealth.catalog.LifecycleStatus;
 import com.wealth.catalog.SupportedCatalog;
-import com.wealth.market.adapter.out.persistence.AssetPriceRepository;
 import com.wealth.market.application.port.out.ExternalMarketDataClient;
 import com.wealth.market.domain.AssetPrice;
 import com.wealth.market.events.PriceUpdatedEvent;
@@ -34,7 +35,7 @@ class MarketDataRefreshServiceTest {
 
     private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
-    private AssetPriceRepository repo;
+    private PriceStore priceStore;
     private ExternalMarketDataClient client;
     private SupportedCatalog supportedCatalog;
     private KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate;
@@ -42,7 +43,7 @@ class MarketDataRefreshServiceTest {
 
     @BeforeEach
     void setUp() {
-        repo = mock(AssetPriceRepository.class);
+        priceStore = mock(PriceStore.class);
         client = mock(ExternalMarketDataClient.class);
         supportedCatalog = mock(SupportedCatalog.class);
         when(supportedCatalog.active()).thenReturn(
@@ -54,14 +55,14 @@ class MarketDataRefreshServiceTest {
                                 "US_EQUITY",
                                 "USD",
                                 LifecycleStatus.ACTIVE)));
-        when(repo.findById("AAPL")).thenReturn(Optional.empty());
+        when(priceStore.find("AAPL")).thenReturn(Optional.empty());
 
         @SuppressWarnings("unchecked")
         KafkaTemplate<String, PriceUpdatedEvent> template = mock(KafkaTemplate.class);
         kafkaTemplate = template;
 
         refreshService =
-                new MarketDataRefreshService(repo, client, supportedCatalog, kafkaTemplate, meterRegistry);
+                new MarketDataRefreshService(priceStore, client, supportedCatalog, new KafkaPriceEventPublisher(kafkaTemplate), meterRegistry);
     }
 
     @Test
@@ -118,12 +119,12 @@ class MarketDataRefreshServiceTest {
                         .findFirst()
                         .orElseThrow(() -> new AssertionError("expected at least one deprecated ticker"));
 
-        AssetPriceRepository repo = mock(AssetPriceRepository.class);
+        PriceStore priceStore = mock(PriceStore.class);
         ExternalMarketDataClient external = mock(ExternalMarketDataClient.class);
         KafkaTemplate<String, PriceUpdatedEvent> template = mock(KafkaTemplate.class);
 
         MarketDataRefreshService service =
-                new MarketDataRefreshService(repo, external, catalog, template, meterRegistry);
+                new MarketDataRefreshService(priceStore, external, catalog, new KafkaPriceEventPublisher(template), meterRegistry);
 
         var tickers = service.resolveTrackedTickers();
         var expected =
@@ -135,14 +136,14 @@ class MarketDataRefreshServiceTest {
 
         assertThat(tickers).containsExactlyElementsOf(expected);
         assertThat(tickers).doesNotContain(deprecatedTicker);
-        org.mockito.Mockito.verifyNoInteractions(repo);
+        org.mockito.Mockito.verifyNoInteractions(priceStore);
     }
 
     @Test
     void refreshProcessesCatalogTickerWhenMongoDocumentMissing() {
         String ticker = "AAPL";
 
-        AssetPriceRepository repo = mock(AssetPriceRepository.class);
+        PriceStore priceStore = mock(PriceStore.class);
         ExternalMarketDataClient external = mock(ExternalMarketDataClient.class);
         KafkaTemplate<String, PriceUpdatedEvent> template = mock(KafkaTemplate.class);
 
@@ -152,18 +153,18 @@ class MarketDataRefreshServiceTest {
         SupportedCatalog supportedCatalog = mock(SupportedCatalog.class);
         when(supportedCatalog.active()).thenReturn(List.of(entry));
 
-        when(repo.findById(ticker)).thenReturn(Optional.empty());
+        when(priceStore.find(ticker)).thenReturn(Optional.empty());
         when(external.getLatestPrices(List.of(ticker)))
                 .thenReturn(Map.of(ticker, BigDecimal.valueOf(150)));
         when(template.send(eq("market-prices"), eq(ticker), org.mockito.ArgumentMatchers.any(PriceUpdatedEvent.class)))
                 .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
 
         MarketDataRefreshService service =
-                new MarketDataRefreshService(repo, external, supportedCatalog, template, meterRegistry);
+                new MarketDataRefreshService(priceStore, external, supportedCatalog, new KafkaPriceEventPublisher(template), meterRegistry);
 
         service.refresh();
 
-        org.mockito.Mockito.verify(repo).save(org.mockito.ArgumentMatchers.any(AssetPrice.class));
+        org.mockito.Mockito.verify(priceStore).save(org.mockito.ArgumentMatchers.any(AssetPrice.class));
         org.mockito.Mockito.verify(template).send(
                 eq("market-prices"),
                 eq(ticker),
@@ -177,7 +178,7 @@ class MarketDataRefreshServiceTest {
      */
     @Test
     void requestsProviderSymbolsAndPublishesUnderTheCatalogTicker() {
-        AssetPriceRepository repo = mock(AssetPriceRepository.class);
+        PriceStore priceStore = mock(PriceStore.class);
         ExternalMarketDataClient external = mock(ExternalMarketDataClient.class);
         @SuppressWarnings("unchecked")
         KafkaTemplate<String, PriceUpdatedEvent> template = mock(KafkaTemplate.class);
@@ -187,7 +188,7 @@ class MarketDataRefreshServiceTest {
                 new CatalogEntry("AAPL", "Apple", List.of(), "US_EQUITY", "USD", LifecycleStatus.ACTIVE)));
         when(catalog.providerSymbol("UNI-USD")).thenReturn("UNI7083-USD");
         when(catalog.providerSymbol("AAPL")).thenReturn("AAPL");
-        when(repo.findById(anyString())).thenReturn(Optional.empty());
+        when(priceStore.find(anyString())).thenReturn(Optional.empty());
         when(external.getLatestPrices(List.of("UNI7083-USD", "AAPL"))).thenReturn(Map.of(
                 "UNI7083-USD", new BigDecimal("9.2372"),
                 "UNI-USD", new BigDecimal("0.0002"), // another token under the old symbol
@@ -195,7 +196,7 @@ class MarketDataRefreshServiceTest {
         when(template.send(eq("market-prices"), anyString(), any(PriceUpdatedEvent.class)))
                 .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
 
-        new MarketDataRefreshService(repo, external, catalog, template, meterRegistry).refresh();
+        new MarketDataRefreshService(priceStore, external, catalog, new KafkaPriceEventPublisher(template), meterRegistry).refresh();
 
         org.mockito.ArgumentCaptor<PriceUpdatedEvent> events = org.mockito.ArgumentCaptor.forClass(PriceUpdatedEvent.class);
         verify(template, org.mockito.Mockito.times(2)).send(eq("market-prices"), anyString(), events.capture());
@@ -208,7 +209,7 @@ class MarketDataRefreshServiceTest {
 
     @Test
     void aTickerWhoseProviderSymbolIsNotQuotedIsSkipped() {
-        AssetPriceRepository repo = mock(AssetPriceRepository.class);
+        PriceStore priceStore = mock(PriceStore.class);
         ExternalMarketDataClient external = mock(ExternalMarketDataClient.class);
         @SuppressWarnings("unchecked")
         KafkaTemplate<String, PriceUpdatedEvent> template = mock(KafkaTemplate.class);
@@ -220,7 +221,7 @@ class MarketDataRefreshServiceTest {
         when(external.getLatestPrices(List.of("UNI7083-USD")))
                 .thenReturn(Map.of("UNI-USD", new BigDecimal("0.0002")));
 
-        new MarketDataRefreshService(repo, external, catalog, template, meterRegistry).refresh();
+        new MarketDataRefreshService(priceStore, external, catalog, new KafkaPriceEventPublisher(template), meterRegistry).refresh();
 
         org.mockito.Mockito.verifyNoInteractions(template);
         assertThat(meterRegistry.counter("market.data.refresh.tickers", "outcome", "skipped").count()).isEqualTo(1.0);

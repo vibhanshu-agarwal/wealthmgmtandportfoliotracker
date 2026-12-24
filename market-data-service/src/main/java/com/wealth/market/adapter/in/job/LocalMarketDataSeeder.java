@@ -1,7 +1,7 @@
 package com.wealth.market.adapter.in.job;
 
-import com.wealth.market.adapter.out.persistence.AssetPriceRepository;
-import com.wealth.market.application.service.MarketPriceService;
+import com.wealth.market.application.port.in.GetPrices;
+import com.wealth.market.application.port.in.UpdatePrice;
 import com.wealth.market.domain.AssetPrice;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.DeserializationFeature;
@@ -44,18 +44,18 @@ class LocalMarketDataSeeder implements ApplicationRunner, ResourceLoaderAware {
 
     private static final Logger log = LoggerFactory.getLogger(LocalMarketDataSeeder.class);
 
-    private final AssetPriceRepository assetPriceRepository;
-    private final MarketPriceService marketPriceService;
+    private final GetPrices getPrices;
+    private final UpdatePrice updatePrice;
     private final JsonMapper objectMapper;
     private final MarketSeedProperties props;
     private ResourceLoader resourceLoader;
 
-    LocalMarketDataSeeder(AssetPriceRepository assetPriceRepository,
-                          MarketPriceService marketPriceService,
+    LocalMarketDataSeeder(GetPrices getPrices,
+                          UpdatePrice updatePrice,
                           JsonMapper jsonMapper,
                           MarketSeedProperties props) {
-        this.assetPriceRepository = assetPriceRepository;
-        this.marketPriceService = marketPriceService;
+        this.getPrices = getPrices;
+        this.updatePrice = updatePrice;
         // Ensure BigDecimal precision is preserved for basePrice values
         this.objectMapper = jsonMapper.rebuild()
                 .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
@@ -95,7 +95,7 @@ class LocalMarketDataSeeder implements ApplicationRunner, ResourceLoaderAware {
         }
 
         Set<String> existingTickers = new HashSet<>(
-                assetPriceRepository.findAll().stream().map(AssetPrice::getTicker).toList()
+                getPrices.all().stream().map(AssetPrice::getTicker).toList()
         );
 
         int seeded = 0;
@@ -104,7 +104,7 @@ class LocalMarketDataSeeder implements ApplicationRunner, ResourceLoaderAware {
                 continue;
             }
             // Pass currency so the AssetPrice document carries quoteCurrency from the start.
-            marketPriceService.updatePrice(asset.ticker(), asset.basePrice(), asset.currency());
+            updatePrice.updatePrice(asset.ticker(), asset.basePrice(), asset.currency());
             seeded++;
         }
 

@@ -1,8 +1,7 @@
 package com.wealth.market;
 
+import com.wealth.market.application.port.in.GetPrices;
 import com.wealth.market.adapter.in.web.MarketPriceController;
-import com.wealth.market.adapter.out.persistence.AssetPriceRepository;
-import com.wealth.market.application.service.MarketPriceService;
 import com.wealth.market.domain.AssetPrice;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,10 +39,7 @@ class MarketPriceSerializationBoundarySliceTest {
     JsonMapper jsonMapper;
 
     @MockitoBean
-    AssetPriceRepository assetPriceRepository;
-
-    @MockitoBean
-    MarketPriceService marketPriceService;
+    GetPrices getPrices;
 
     @Test
     void autoconfiguredMapper_isJackson3JsonMapper() {
@@ -57,7 +53,7 @@ class MarketPriceSerializationBoundarySliceTest {
         aapl.setQuoteCurrency("USD");
         aapl.setUpdatedAt(OBSERVED_AT);
 
-        when(assetPriceRepository.findByTickerIn(List.of("AAPL"))).thenReturn(List.of(aapl));
+        when(getPrices.byTickers(List.of("AAPL"))).thenReturn(List.of(aapl));
 
         mockMvc.perform(get("/api/market/prices").param("tickers", "AAPL"))
                 .andExpect(status().isOk())
