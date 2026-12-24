@@ -942,11 +942,12 @@ test("S11 Overview, Portfolio, Market Data, AI Insights and navigation for every
       const overviewAnalytics = overviewRead.data;
       const { shown24h, shownCoverage, legendPercents, partialShown, allocationTotal } = overviewRead.rendered;
       // The Overview shows the summary total (uncached) beside analytics-driven cards. Analytics
-      // is cached per user for 30 s and no holdings write evicts it (finding F9, D10), so right
-      // after a write the two can disagree. A write inside the TTL only makes that the possible
-      // cause (every local full run has read CERT_B within 30 s of S09's save), so the known defect is
-      // recorded only once analytics, re-read after every pre-write entry has expired, converges
-      // on the summary total the page showed. Any other disagreement is a real divergence.
+      // is cached per user for 30 s, and a holdings write clears only the cache of the replica that
+      // handled it (finding F9, D10), so right after a write the two can disagree. A write inside
+      // the TTL only makes that the possible cause (every local full run has read CERT_B within
+      // 30 s of S09's save), so the known defect is recorded only once analytics, re-read
+      // after every pre-write entry has expired, converges on the summary total the page showed. Any
+      // other disagreement is a real divergence.
       const totalsAgree = Math.abs(pageSummary.totalValue - overviewAnalytics.totalValue) <= MONEY_TOLERANCE;
       if (totalsAgree) {
         evidence.record("S11", `${tag}: summary and analytics endpoints agree on the total`, true, { total: pageSummary.totalValue });

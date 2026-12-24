@@ -5,13 +5,18 @@ import com.wealth.portfolio.TestContainerImages;
 import com.wealth.portfolio.adapter.in.web.GlobalExceptionHandler;
 import com.wealth.portfolio.adapter.in.web.PortfolioAnalyticsController;
 import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto;
+import com.wealth.portfolio.application.port.in.ReplaceHoldings;
 import com.wealth.portfolio.application.service.PortfolioAnalyticsService;
+import com.wealth.portfolio.domain.composition.RawIntent;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import static org.mockito.Mockito.mock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -25,6 +30,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -77,6 +84,12 @@ class PortfolioAnalyticsIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    ReplaceHoldings replaceHoldings;
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
 
     MockMvc mockMvc;
 
@@ -240,5 +253,35 @@ class PortfolioAnalyticsIntegrationTest {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         assertThat(dto.totalValue()).isEqualByComparingTo(sumOfHoldings);
+    }
+
+    // ── Test 9: a saved change is visible at once ────────────────────────────
+    // The analytics are cached for 30 seconds. After a save, the page showed the new quantity with the old value.
+
+    @Test
+    void aSavedChangeIsInTheNextAnalytics_evenWhenTheyAreAlsoReadDuringTheSave() {
+        String userId = UUID.randomUUID().toString();
+        jdbcTemplate.update("INSERT INTO users (id, email) VALUES (?::uuid, ?)", userId, userId + "@save.test");
+        long version = save(userId, 0L, "1");
+        assertThat(quantityInAnalytics(userId)).isEqualByComparingTo("1");
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            save(userId, version, "3");
+            // Another request, before the save is committed, still gets the old quantity. If the save had
+            // already cleared the cache, this would put the old quantity back.
+            assertThat(CompletableFuture.supplyAsync(() -> quantityInAnalytics(userId)).join())
+                    .isEqualByComparingTo("1");
+        });
+
+        assertThat(quantityInAnalytics(userId)).isEqualByComparingTo("3");
+    }
+
+    private long save(String userId, long expectedVersion, String quantity) {
+        return replaceHoldings.replace(userId, expectedVersion, List.of(new RawIntent("AAPL", new BigDecimal(quantity))))
+                .portfolio().version();
+    }
+
+    private BigDecimal quantityInAnalytics(String userId) {
+        return analyticsService.getAnalytics(userId).holdings().getFirst().quantity();
     }
 }

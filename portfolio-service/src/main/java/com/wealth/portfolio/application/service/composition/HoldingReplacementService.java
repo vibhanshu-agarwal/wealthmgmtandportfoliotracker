@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +41,7 @@ public class HoldingReplacementService {
     }
 
     @Transactional
+    @CacheEvict(value = "portfolio-analytics", key = "#userId")
     public CompositionResult replace(
             String userId, long expectedVersion, List<RawIntent> intent, TuplePreparer preparer) {
         List<RawIntent> safeIntent = intent == null ? List.of() : List.copyOf(intent);
