@@ -6,18 +6,24 @@ import com.wealth.portfolio.adapter.out.persistence.AssetHolding;
 import com.wealth.portfolio.adapter.out.persistence.Portfolio;
 import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
 import com.wealth.portfolio.domain.composition.CompositionResult;
+import com.wealth.portfolio.domain.composition.DesiredHoldingState;
 import com.wealth.portfolio.domain.composition.PortfolioVersionConflictException;
+import com.wealth.portfolio.domain.composition.QuantityOutOfDomainException;
 import com.wealth.portfolio.domain.composition.RawIntent;
 import com.wealth.portfolio.domain.composition.UnsupportedAssetsException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -86,6 +92,7 @@ public class HoldingReplacementServiceIT {
     @Autowired PlatformTransactionManager transactionManager;
     @Autowired SupportedCatalog catalog;
     @Autowired Clock clock;
+    @Autowired EntityManagerFactory entityManagerFactory;
 
     private String activeTicker;
     private TransactionTemplate transactionTemplate;
@@ -231,5 +238,68 @@ public class HoldingReplacementServiceIT {
                 .isInstanceOf(UnsupportedAssetsException.class);
 
         assertThat(portfolioRepository.findByUserId(userId)).isEmpty();
+    }
+
+    /** One statement per position made an edit of 159 positions take 17 seconds on a remote database. */
+    @Test
+    void editingEveryPositionDoesNotSendOneStatementPerPosition() {
+        String userId = UUID.randomUUID().toString();
+        replacementService.replace(userId, 0L, everyActiveTicker("1"), compositionPreparer);
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        try {
+            statistics.clear();
+
+            CompositionResult result =
+                    replacementService.replace(
+                            userId, 1L, everyActiveTicker("2"), compositionPreparer);
+
+            assertThat(result.holdings())
+                    .hasSize(catalog.active().size())
+                    .allSatisfy(h -> assertThat(h.quantity()).isEqualByComparingTo("2"));
+            assertThat(statistics.getEntityInsertCount()).isEqualTo(catalog.active().size());
+            assertThat(statistics.getPrepareStatementCount()).isLessThan(20);
+        } finally {
+            statistics.setStatisticsEnabled(false);
+        }
+    }
+
+    @Test
+    void quantityRefusedByTheDatabaseAmongManyPositionsIsNamedAndNothingIsSaved() {
+        String userId = UUID.randomUUID().toString();
+        replacementService.replace(userId, 0L, everyActiveTicker("1"), compositionPreparer);
+        String refused = catalog.active().get(5).ticker();
+        TuplePreparer preparerWithOneZero =
+                (intent, locked) -> {
+                    List<DesiredHoldingState> states =
+                            new ArrayList<>(compositionPreparer.materialise(intent, locked));
+                    states.replaceAll(
+                            state ->
+                                    state.ticker().equals(refused)
+                                            ? new DesiredHoldingState(
+                                                    refused, BigDecimal.ZERO, null, null, null, null)
+                                            : state);
+                    return states;
+                };
+
+        assertThatThrownBy(
+                        () ->
+                                replacementService.replace(
+                                        userId, 1L, everyActiveTicker("2"), preparerWithOneZero))
+                .isInstanceOfSatisfying(
+                        QuantityOutOfDomainException.class,
+                        ex -> assertThat(ex.tickers()).containsExactly(refused));
+
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT count(*) FROM asset_holdings WHERE quantity = 1",
+                                Integer.class))
+                .isEqualTo(catalog.active().size());
+    }
+
+    private List<RawIntent> everyActiveTicker(String quantity) {
+        return catalog.active().stream()
+                .map(entry -> new RawIntent(entry.ticker(), new BigDecimal(quantity)))
+                .toList();
     }
 }

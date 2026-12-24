@@ -12,6 +12,9 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+    properties:
+      # A save rewrites every position; 200 fits the whole catalog into one batch.
+      hibernate.jdbc.batch_size: 200
   flyway:
     enabled: true
     locations: classpath:db/migration
