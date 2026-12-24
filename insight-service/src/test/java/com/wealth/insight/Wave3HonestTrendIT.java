@@ -1,5 +1,6 @@
 package com.wealth.insight;
 
+import com.wealth.insight.adapter.out.redis.RedisPriceWindowStore;
 import com.wealth.insight.application.service.MarketDataService;
 
 import com.wealth.insight.domain.TickerSummary;
@@ -100,7 +101,7 @@ class Wave3HonestTrendIT {
         marketDataService.processUpdate(event); // replay same observation
 
         // Observation ZSET should have exactly 1 member
-        Long zsetSize = redisTemplate.opsForZSet().zCard(MarketDataService.OBS_KEY_PREFIX + "REPLAY_TEST");
+        Long zsetSize = redisTemplate.opsForZSet().zCard(RedisPriceWindowStore.OBS_KEY_PREFIX + "REPLAY_TEST");
         assertThat(zsetSize)
                 .as("Replay of same (ticker, observedAt) must not add a duplicate observation")
                 .isEqualTo(1L);
@@ -127,7 +128,7 @@ class Wave3HonestTrendIT {
         marketDataService.processUpdate(event1);
         marketDataService.processUpdate(event2);
 
-        Long zsetSize = redisTemplate.opsForZSet().zCard(MarketDataService.OBS_KEY_PREFIX + "UNCHANGED_PRICE");
+        Long zsetSize = redisTemplate.opsForZSet().zCard(RedisPriceWindowStore.OBS_KEY_PREFIX + "UNCHANGED_PRICE");
         assertThat(zsetSize)
                 .as("New observedAt with same price must produce a 2nd distinct observation")
                 .isEqualTo(2L);
@@ -186,7 +187,7 @@ class Wave3HonestTrendIT {
         assertThat(summary.latestPrice()).isEqualByComparingTo("300.00");
 
         // But the observation ZSET should be empty (no observedAt → no trend observation)
-        Long zsetSize = redisTemplate.opsForZSet().zCard(MarketDataService.OBS_KEY_PREFIX + "OLD_SHAPE_TREND");
+        Long zsetSize = redisTemplate.opsForZSet().zCard(RedisPriceWindowStore.OBS_KEY_PREFIX + "OLD_SHAPE_TREND");
         assertThat(zsetSize == null || zsetSize == 0)
                 .as("Old-shape event must not add an observation to the trend ZSET")
                 .isTrue();
@@ -208,9 +209,9 @@ class Wave3HonestTrendIT {
 
         // Stale ticker: manually add to tracked-tickers with an old score (>24h ago)
         long staleScoreMs = Instant.now().minus(25, ChronoUnit.HOURS).toEpochMilli();
-        redisTemplate.opsForZSet().add(MarketDataService.TRACKED_TICKERS_KEY, "STALE_TICKER", staleScoreMs);
+        redisTemplate.opsForZSet().add(RedisPriceWindowStore.TRACKED_TICKERS_KEY, "STALE_TICKER", staleScoreMs);
         // Also seed a latest price for it so we can verify it's excluded
-        redisTemplate.opsForValue().set(MarketDataService.LATEST_KEY_PREFIX + "STALE_TICKER", "999.00");
+        redisTemplate.opsForValue().set(RedisPriceWindowStore.LATEST_KEY_PREFIX + "STALE_TICKER", "999.00");
 
         Map<String, TickerSummary> summary = marketDataService.getMarketSummary();
 
@@ -234,7 +235,7 @@ class Wave3HonestTrendIT {
         marketDataService.processUpdate(second);
 
         // Only one distinct observation in the ZSET
-        Long zsetSize = redisTemplate.opsForZSet().zCard(MarketDataService.OBS_KEY_PREFIX + "PRICE_CORR");
+        Long zsetSize = redisTemplate.opsForZSet().zCard(RedisPriceWindowStore.OBS_KEY_PREFIX + "PRICE_CORR");
         assertThat(zsetSize)
                 .as("Same observedAt with different price must be deduped — identity is (ticker,observedAt)")
                 .isEqualTo(1L);
@@ -256,7 +257,7 @@ class Wave3HonestTrendIT {
         marketDataService.processUpdate(new PriceUpdatedEvent("SUBMS_DEDUP", new BigDecimal("400.00"),
                 "USD", withNanos, null, null));
 
-        Long zsetSize = redisTemplate.opsForZSet().zCard(MarketDataService.OBS_KEY_PREFIX + "SUBMS_DEDUP");
+        Long zsetSize = redisTemplate.opsForZSet().zCard(RedisPriceWindowStore.OBS_KEY_PREFIX + "SUBMS_DEDUP");
         assertThat(zsetSize)
                 .as("Two instants in the same millisecond must produce exactly 1 observation")
                 .isEqualTo(1L);

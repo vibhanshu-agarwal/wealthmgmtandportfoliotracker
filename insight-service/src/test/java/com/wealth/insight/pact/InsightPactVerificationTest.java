@@ -1,5 +1,6 @@
 package com.wealth.insight.pact;
 
+import com.wealth.insight.application.service.MarketSummaryService;
 import au.com.dius.pact.provider.junit5.PactVerificationContext;
 import au.com.dius.pact.provider.junitsupport.Provider;
 import au.com.dius.pact.provider.junitsupport.State;
@@ -15,9 +16,7 @@ import com.wealth.insight.domain.TickerSummary;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -45,17 +44,12 @@ class InsightPactVerificationTest {
     @Mock
     private AiInsightService aiInsightService;
 
-    /** The real catalog: the controller reads each summary's quote currency from it. */
-    @Spy
-    private TickerCatalogService catalog = new TickerCatalogService(SupportedCatalog.load());
-
-    @InjectMocks
-    private InsightController insightController;
-
     @BeforeEach
     void setUp(PactVerificationContext context) {
         Spring7MockMvcTestTarget testTarget = new Spring7MockMvcTestTarget();
-        testTarget.setControllers(insightController);
+        // The real catalog: each summary's quote currency comes from it.
+        testTarget.setControllers(new InsightController(new MarketSummaryService(
+                marketDataService, aiInsightService, new TickerCatalogService(SupportedCatalog.load()))));
         testTarget.setControllerAdvices(new GlobalExceptionHandler());
         context.setTarget(testTarget);
     }

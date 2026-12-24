@@ -2,8 +2,8 @@ package com.wealth.insight.adapter.out.ai;
 
 
 import com.wealth.insight.application.port.out.AiInsightService;
-import com.wealth.insight.application.service.MarketDataService;
 import com.wealth.insight.domain.SentimentSource;
+import com.wealth.insight.domain.TickerSummary;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.cache.annotation.Cacheable;
@@ -21,8 +21,6 @@ import static org.mockito.Mockito.mock;
  */
 class SentimentSourceDeclarationTest {
 
-    private final MarketDataService marketData = mock(MarketDataService.class);
-
     @Test
     void mockAdapter_declaresRuleBased() {
         assertThat(new MockAiInsightService().sentimentSource()).isEqualTo(SentimentSource.RULE_BASED);
@@ -31,7 +29,7 @@ class SentimentSourceDeclarationTest {
     @Test
     void azureAdapter_declaresAzureOpenAi_andKeysItsCacheByThatSource() throws Exception {
         AzureOpenAiInsightService service =
-                new AzureOpenAiInsightService(mock(ChatClient.Builder.class, RETURNS_DEEP_STUBS), marketData);
+                new AzureOpenAiInsightService(mock(ChatClient.Builder.class, RETURNS_DEEP_STUBS));
 
         assertThat(service.sentimentSource()).isEqualTo(SentimentSource.AZURE_OPENAI);
         assertThat(cacheKey(AzureOpenAiInsightService.class)).isEqualTo("'AZURE_OPENAI:' + #ticker");
@@ -40,7 +38,7 @@ class SentimentSourceDeclarationTest {
     @Test
     void bedrockAdapter_declaresBedrock_andKeysItsCacheByThatSource() throws Exception {
         BedrockAiInsightService service =
-                new BedrockAiInsightService(mock(ChatClient.Builder.class, RETURNS_DEEP_STUBS), marketData);
+                new BedrockAiInsightService(mock(ChatClient.Builder.class, RETURNS_DEEP_STUBS));
 
         assertThat(service.sentimentSource()).isEqualTo(SentimentSource.BEDROCK);
         assertThat(cacheKey(BedrockAiInsightService.class)).isEqualTo("'BEDROCK:' + #ticker");
@@ -57,7 +55,7 @@ class SentimentSourceDeclarationTest {
     }
 
     private static String cacheKey(Class<? extends AiInsightService> type) throws Exception {
-        Cacheable cacheable = type.getMethod("getSentiment", String.class).getAnnotation(Cacheable.class);
+        Cacheable cacheable = type.getMethod("getSentiment", String.class, TickerSummary.class).getAnnotation(Cacheable.class);
         assertThat(cacheable).as("%s.getSentiment must be @Cacheable", type.getSimpleName()).isNotNull();
         return cacheable.key();
     }

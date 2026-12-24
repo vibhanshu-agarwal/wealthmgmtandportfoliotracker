@@ -9,7 +9,7 @@ import com.wealth.InsightApplication;
 import com.wealth.insight.application.service.ChatResolutionService;
 import com.wealth.insight.TestContainerImages;
 import com.wealth.insight.application.service.TickerCatalogService;
-import com.wealth.insight.adapter.in.web.ChatRequest;
+import com.wealth.insight.application.port.in.ChatRequest;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;

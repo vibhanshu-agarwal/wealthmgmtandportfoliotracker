@@ -86,19 +86,20 @@ public class AzureOpenAiAssetResolutionClient implements AssetResolutionClient {
         String userContent = buildUserContent(message, catalog);
 
         try {
-            LlmResolution resolution = chatClient.prompt()
+            LlmResolutionPayload payload = chatClient.prompt()
                     .system(SYSTEM_PROMPT)
                     .user(userContent)
                     .call()
-                    .entity(LlmResolution.class);
+                    .entity(LlmResolutionPayload.class);
 
-            if (resolution == null) {
+            if (payload == null) {
                 log.warn("AzureOpenAiAssetResolutionClient: LLM returned null entity; " +
                         "catalogVersion={}", catalog.version());
                 throw new LlmResolutionException(LlmResolutionException.Kind.MALFORMED,
                         "LLM returned null entity");
             }
 
+            LlmResolution resolution = payload.toDomain();
             log.debug("AzureOpenAiAssetResolutionClient: resolved intent={} tickers={} catalogVersion={}",
                     resolution.intent(), resolution.resolvedTickers(), catalog.version());
             return resolution;

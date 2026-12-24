@@ -28,7 +28,7 @@ public record TickerSummary(
         String quoteCurrency,
         SentimentSource aiSummarySource
 ) {
-    /** A summary whose currency and sentiment source are not (yet) known; the controller fills them. */
+    /** A summary whose currency and sentiment source are not (yet) known; {@code MarketSummaryService} fills them. */
     public TickerSummary(String ticker, BigDecimal latestPrice, List<BigDecimal> priceHistory,
                          BigDecimal trendPercent, String aiSummary) {
         this(ticker, latestPrice, priceHistory, trendPercent, aiSummary, null, null);

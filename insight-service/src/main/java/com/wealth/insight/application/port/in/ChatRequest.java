@@ -1,4 +1,4 @@
-package com.wealth.insight.adapter.in.web;
+package com.wealth.insight.application.port.in;
 
 /**
  * Request payload for the chat endpoint.

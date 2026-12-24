@@ -1,5 +1,7 @@
 package com.wealth.insight.adapter.in.web;
 
+import com.wealth.insight.application.port.in.ChatResponse;
+import com.wealth.insight.application.port.in.ChatRequest;
 import com.wealth.insight.application.service.ChatResolutionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

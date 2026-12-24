@@ -1,6 +1,8 @@
 package com.wealth.insight.adapter.in.web;
 
-import com.wealth.insight.application.service.ChatResolutionService;
+import com.wealth.insight.application.port.in.AnswerChat;
+import com.wealth.insight.application.port.in.ChatRequest;
+import com.wealth.insight.application.port.in.ChatResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -10,22 +12,22 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Stateless conversational REST endpoint for market insight queries.
  *
- * <p>Delegates entirely to {@link ChatResolutionService} which owns the full resolution turn:
+ * <p>Delegates entirely to {@code ChatResolutionService} which owns the full resolution turn:
  * catalog-validated explicit ticker, deterministic preflight normalization, discovery shortcut,
  * LLM asset resolution, catalog validation of LLM proposals, intent branching, and response
  * building (Task 10 / Req 1.1, 6.5, 11.2).
  *
  * <p>The legacy regex {@code resolveTicker} pipeline has been removed and superseded by the
- * LLM-driven orchestration in {@link ChatResolutionService}.
+ * LLM-driven orchestration in {@code ChatResolutionService}.
  */
 @RestController
 @RequestMapping("/api/chat")
 public class ChatController {
 
-    private final ChatResolutionService chatResolutionService;
+    private final AnswerChat answerChat;
 
-    public ChatController(ChatResolutionService chatResolutionService) {
-        this.chatResolutionService = chatResolutionService;
+    public ChatController(AnswerChat answerChat) {
+        this.answerChat = answerChat;
     }
 
     /**
@@ -34,6 +36,6 @@ public class ChatController {
      */
     @PostMapping
     public ResponseEntity<ChatResponse> chat(@RequestBody ChatRequest request) {
-        return ResponseEntity.ok(chatResolutionService.handle(request));
+        return ResponseEntity.ok(answerChat.handle(request));
     }
 }

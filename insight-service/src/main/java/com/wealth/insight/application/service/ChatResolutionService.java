@@ -1,7 +1,8 @@
 package com.wealth.insight.application.service;
 
-import com.wealth.insight.adapter.in.web.ChatRequest;
-import com.wealth.insight.adapter.in.web.ChatResponse;
+import com.wealth.insight.application.port.in.AnswerChat;
+import com.wealth.insight.application.port.in.ChatRequest;
+import com.wealth.insight.application.port.in.ChatResponse;
 import com.wealth.insight.application.port.out.AssetResolutionClient;
 import com.wealth.insight.domain.Intent;
 import com.wealth.insight.domain.LlmResolution;
@@ -52,7 +53,7 @@ import java.util.regex.Pattern;
  * — they yield a clarification. Logged with {@code source="fallback-exact"}.
  */
 @Service
-public class ChatResolutionService {
+public class ChatResolutionService implements AnswerChat {
 
     private static final Logger log = LoggerFactory.getLogger(ChatResolutionService.class);
 
@@ -119,6 +120,7 @@ public class ChatResolutionService {
      * <p>Emits one structured log entry per request covering all fields required by Task 11 /
      * Req 9.1. No secrets, system prompts, or full user-message content are logged.
      */
+    @Override
     public ChatResponse handle(ChatRequest request) {
         long startNs = System.nanoTime();
         String llmStatus = "skipped";

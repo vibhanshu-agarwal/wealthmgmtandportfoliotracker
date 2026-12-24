@@ -2,7 +2,6 @@ package com.wealth.insight.adapter.out.ai;
 
 import com.wealth.insight.application.port.out.AiInsightService;
 import com.wealth.insight.domain.SentimentSource;
-import com.wealth.insight.application.service.MarketDataService;
 import com.wealth.insight.domain.AdvisorUnavailableException;
 import com.wealth.insight.domain.TickerSummary;
 import org.slf4j.Logger;
@@ -49,12 +48,9 @@ public class BedrockAiInsightService implements AiInsightService {
             Respond in plain text only.""";
 
     private final ChatClient chatClient;
-    private final MarketDataService marketDataService;
 
-    public BedrockAiInsightService(ChatClient.Builder chatClientBuilder,
-                                   MarketDataService marketDataService) {
+    public BedrockAiInsightService(ChatClient.Builder chatClientBuilder) {
         this.chatClient = chatClientBuilder.build();
-        this.marketDataService = marketDataService;
     }
 
     /**
@@ -65,8 +61,7 @@ public class BedrockAiInsightService implements AiInsightService {
     // The source is part of the key, so a cached text is only ever read back under the
     // implementation that produced it (rehearsal defect #5).
     @Cacheable(value = SENTIMENT_CACHE, key = "'BEDROCK:' + #ticker")
-    public String getSentiment(String ticker) {
-        TickerSummary summary = marketDataService.getTickerSummary(ticker);
+    public String getSentiment(String ticker, TickerSummary summary) {
         String userPrompt = buildPrompt(ticker, summary);
 
         try {

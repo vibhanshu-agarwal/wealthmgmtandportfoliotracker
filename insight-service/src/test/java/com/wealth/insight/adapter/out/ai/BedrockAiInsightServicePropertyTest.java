@@ -20,7 +20,7 @@ class BedrockAiInsightServicePropertyTest {
 
     /**
      * We can test buildPrompt directly since it's package-private.
-     * We instantiate via a subclass to avoid needing ChatClient/MarketDataService.
+     * We instantiate via a subclass to avoid needing a ChatClient.
      */
     @RepeatedTest(100)
     void buildPrompt_alwaysContainsTickerAndPriceAndTrend() {
@@ -74,7 +74,7 @@ class BedrockAiInsightServicePropertyTest {
     static class TestableBedrockAiInsightService extends BedrockAiInsightService {
         TestableBedrockAiInsightService() {
             super(org.mockito.Mockito.mock(org.springframework.ai.chat.client.ChatClient.Builder.class,
-                    org.mockito.Mockito.RETURNS_DEEP_STUBS), null);
+                    org.mockito.Mockito.RETURNS_DEEP_STUBS));
         }
     }
 }

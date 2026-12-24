@@ -1,6 +1,5 @@
 package com.wealth.insight.adapter.out.ai;
 
-import com.wealth.insight.application.service.MarketDataService;
 import com.wealth.insight.domain.AdvisorUnavailableException;
 import com.wealth.insight.domain.TickerSummary;
 import org.junit.jupiter.api.Test;
@@ -14,7 +13,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -43,15 +41,11 @@ class BedrockAiInsightServiceTest {
         when(builder.build().prompt().system(anyString()).user(anyString()).call().content())
                 .thenReturn("AAPL is Bullish. Strong uptrend over last 3 sessions.");
 
-        MarketDataService marketData = mock(MarketDataService.class);
-        when(marketData.getTickerSummary(TICKER)).thenReturn(SUMMARY);
+        BedrockAiInsightService service = new BedrockAiInsightService(builder);
 
-        BedrockAiInsightService service = new BedrockAiInsightService(builder, marketData);
-
-        String result = service.getSentiment(TICKER);
+        String result = service.getSentiment(TICKER, SUMMARY);
 
         assertThat(result).isEqualTo("AAPL is Bullish. Strong uptrend over last 3 sessions.");
-        verify(marketData).getTickerSummary(TICKER);
     }
 
     @Test
@@ -60,12 +54,9 @@ class BedrockAiInsightServiceTest {
         when(builder.build().prompt().system(anyString()).user(anyString()).call().content())
                 .thenReturn("   ");
 
-        MarketDataService marketData = mock(MarketDataService.class);
-        when(marketData.getTickerSummary(TICKER)).thenReturn(SUMMARY);
+        BedrockAiInsightService service = new BedrockAiInsightService(builder);
 
-        BedrockAiInsightService service = new BedrockAiInsightService(builder, marketData);
-
-        assertThatThrownBy(() -> service.getSentiment(TICKER))
+        assertThatThrownBy(() -> service.getSentiment(TICKER, SUMMARY))
                 .isInstanceOf(AdvisorUnavailableException.class)
                 .hasMessageContaining("empty response")
                 .hasMessageContaining(TICKER);
@@ -77,12 +68,9 @@ class BedrockAiInsightServiceTest {
         when(builder.build().prompt().system(anyString()).user(anyString()).call().content())
                 .thenReturn(null);
 
-        MarketDataService marketData = mock(MarketDataService.class);
-        when(marketData.getTickerSummary(TICKER)).thenReturn(SUMMARY);
+        BedrockAiInsightService service = new BedrockAiInsightService(builder);
 
-        BedrockAiInsightService service = new BedrockAiInsightService(builder, marketData);
-
-        assertThatThrownBy(() -> service.getSentiment(TICKER))
+        assertThatThrownBy(() -> service.getSentiment(TICKER, SUMMARY))
                 .isInstanceOf(AdvisorUnavailableException.class)
                 .hasMessageContaining("empty response");
     }
@@ -93,12 +81,9 @@ class BedrockAiInsightServiceTest {
         when(builder.build().prompt().system(anyString()).user(anyString()).call().content())
                 .thenThrow(new RuntimeException("AccessDeniedException: IAM policy denies InvokeModel"));
 
-        MarketDataService marketData = mock(MarketDataService.class);
-        when(marketData.getTickerSummary(TICKER)).thenReturn(SUMMARY);
+        BedrockAiInsightService service = new BedrockAiInsightService(builder);
 
-        BedrockAiInsightService service = new BedrockAiInsightService(builder, marketData);
-
-        assertThatThrownBy(() -> service.getSentiment(TICKER))
+        assertThatThrownBy(() -> service.getSentiment(TICKER, SUMMARY))
                 .isInstanceOf(AdvisorUnavailableException.class)
                 .hasMessageContaining("Bedrock unavailable")
                 .hasMessageContaining(TICKER)
@@ -114,12 +99,9 @@ class BedrockAiInsightServiceTest {
         when(builder.build().prompt().system(anyString()).user(anyString()).call().content())
                 .thenThrow(inner);
 
-        MarketDataService marketData = mock(MarketDataService.class);
-        when(marketData.getTickerSummary(TICKER)).thenReturn(SUMMARY);
+        BedrockAiInsightService service = new BedrockAiInsightService(builder);
 
-        BedrockAiInsightService service = new BedrockAiInsightService(builder, marketData);
-
-        assertThatThrownBy(() -> service.getSentiment(TICKER))
+        assertThatThrownBy(() -> service.getSentiment(TICKER, SUMMARY))
                 .isSameAs(inner);
     }
 }

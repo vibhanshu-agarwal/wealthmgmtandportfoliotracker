@@ -1,5 +1,6 @@
 package com.wealth.insight;
 
+import com.wealth.insight.adapter.out.redis.RedisPriceWindowStore;
 import com.wealth.insight.adapter.in.messaging.InsightEventListener;
 import com.wealth.insight.adapter.in.web.ChatController;
 import com.wealth.insight.adapter.in.web.GlobalExceptionHandler;
@@ -156,14 +157,14 @@ class ChatbotAssetCoverageIT {
     marketDataService.processUpdate(new PriceUpdatedEvent("AAPL", new BigDecimal("178.50")));
     marketDataService.processUpdate(new PriceUpdatedEvent("AAPL", new BigDecimal("179.00")));
 
-    assertThat(redisTemplate.opsForValue().get(MarketDataService.LATEST_KEY_PREFIX + "AAPL"))
+    assertThat(redisTemplate.opsForValue().get(RedisPriceWindowStore.LATEST_KEY_PREFIX + "AAPL"))
         .isEqualTo("179.00");
 
     List<String> history =
-        redisTemplate.opsForList().range(MarketDataService.HISTORY_KEY_PREFIX + "AAPL", 0, -1);
+        redisTemplate.opsForList().range(RedisPriceWindowStore.HISTORY_KEY_PREFIX + "AAPL", 0, -1);
     assertThat(history).containsExactly("179.00", "178.50");
 
-    assertThat(redisTemplate.opsForZSet().score(MarketDataService.TRACKED_TICKERS_KEY, "AAPL"))
+    assertThat(redisTemplate.opsForZSet().score(RedisPriceWindowStore.TRACKED_TICKERS_KEY, "AAPL"))
         .isNotNull()
         .isPositive();
   }
@@ -176,10 +177,10 @@ class ChatbotAssetCoverageIT {
     }
 
     List<String> history =
-        redisTemplate.opsForList().range(MarketDataService.HISTORY_KEY_PREFIX + "MSFT", 0, -1);
+        redisTemplate.opsForList().range(RedisPriceWindowStore.HISTORY_KEY_PREFIX + "MSFT", 0, -1);
     assertThat(history)
-        .as("history must be capped at %d items", MarketDataService.WINDOW_SIZE)
-        .hasSize(MarketDataService.WINDOW_SIZE);
+        .as("history must be capped at %d items", RedisPriceWindowStore.WINDOW_SIZE)
+        .hasSize(RedisPriceWindowStore.WINDOW_SIZE);
     assertThat(history.getFirst()).isEqualTo("412");
   }
 
@@ -197,10 +198,10 @@ class ChatbotAssetCoverageIT {
         new PriceUpdatedEvent("RELIANCE.NS", new BigDecimal("2950.00")));
 
     for (String ticker : List.of("ROSE-USD", "USDCHF=X", "RELIANCE.NS")) {
-      assertThat(redisTemplate.opsForValue().get(MarketDataService.LATEST_KEY_PREFIX + ticker))
+      assertThat(redisTemplate.opsForValue().get(RedisPriceWindowStore.LATEST_KEY_PREFIX + ticker))
           .as("market:latest:%s must be set with the exact suffixed key", ticker)
           .isNotNull();
-      assertThat(redisTemplate.opsForZSet().score(MarketDataService.TRACKED_TICKERS_KEY, ticker))
+      assertThat(redisTemplate.opsForZSet().score(RedisPriceWindowStore.TRACKED_TICKERS_KEY, ticker))
           .as("market:tracked-tickers must contain %s", ticker)
           .isNotNull();
     }
@@ -213,15 +214,15 @@ class ChatbotAssetCoverageIT {
     long staleScore = System.currentTimeMillis() - (25 * 60 * 60 * 1000L);
     redisTemplate
         .opsForZSet()
-        .add(MarketDataService.TRACKED_TICKERS_KEY, "STALE-TICKER", staleScore);
+        .add(RedisPriceWindowStore.TRACKED_TICKERS_KEY, "STALE-TICKER", staleScore);
 
     marketDataService.processUpdate(new PriceUpdatedEvent("AAPL", new BigDecimal("180.00")));
 
     assertThat(
-            redisTemplate.opsForZSet().score(MarketDataService.TRACKED_TICKERS_KEY, "STALE-TICKER"))
+            redisTemplate.opsForZSet().score(RedisPriceWindowStore.TRACKED_TICKERS_KEY, "STALE-TICKER"))
         .as("STALE-TICKER must be pruned after 24h TTL")
         .isNull();
-    assertThat(redisTemplate.opsForZSet().score(MarketDataService.TRACKED_TICKERS_KEY, "AAPL"))
+    assertThat(redisTemplate.opsForZSet().score(RedisPriceWindowStore.TRACKED_TICKERS_KEY, "AAPL"))
         .isNotNull();
   }
 
@@ -273,7 +274,7 @@ class ChatbotAssetCoverageIT {
         .untilAsserted(
             () -> {
               String latest =
-                  redisTemplate.opsForValue().get(MarketDataService.LATEST_KEY_PREFIX + "NVDA");
+                  redisTemplate.opsForValue().get(RedisPriceWindowStore.LATEST_KEY_PREFIX + "NVDA");
               assertThat(latest)
                   .as("market:latest:NVDA must be populated after Kafka consumption")
                   .isEqualTo("900.00");
@@ -281,7 +282,7 @@ class ChatbotAssetCoverageIT {
               assertThat(
                       redisTemplate
                           .opsForZSet()
-                          .score(MarketDataService.TRACKED_TICKERS_KEY, "NVDA"))
+                          .score(RedisPriceWindowStore.TRACKED_TICKERS_KEY, "NVDA"))
                   .as("NVDA must appear in market:tracked-tickers after Kafka consumption")
                   .isNotNull();
             });
@@ -302,7 +303,7 @@ class ChatbotAssetCoverageIT {
         .untilAsserted(
             () -> {
               String latest =
-                  redisTemplate.opsForValue().get(MarketDataService.LATEST_KEY_PREFIX + "BTC-USD");
+                  redisTemplate.opsForValue().get(RedisPriceWindowStore.LATEST_KEY_PREFIX + "BTC-USD");
               assertThat(latest)
                   .as("market:latest:BTC-USD must use the exact suffixed key")
                   .isEqualTo("64250.00");

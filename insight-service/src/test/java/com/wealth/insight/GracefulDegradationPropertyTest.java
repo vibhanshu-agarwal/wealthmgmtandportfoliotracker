@@ -1,5 +1,6 @@
 package com.wealth.insight;
 
+import com.wealth.insight.application.service.MarketSummaryService;
 import com.wealth.catalog.SupportedCatalog;
 import com.wealth.insight.adapter.in.web.InsightController;
 import com.wealth.insight.application.port.out.AiInsightService;
@@ -58,8 +59,8 @@ class GracefulDegradationPropertyTest {
         // on the per-ticker endpoint. Verify the response still contains price data
         // with aiSummary absent (null).
 
-        InsightController controller = new InsightController(marketDataService, aiInsightService,
-                new TickerCatalogService(SupportedCatalog.load()));
+        InsightController controller = new InsightController(new MarketSummaryService(
+                marketDataService, aiInsightService, new TickerCatalogService(SupportedCatalog.load())));
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
 
         MvcResult result = mockMvc.perform(get("/api/insights/market-summary"))

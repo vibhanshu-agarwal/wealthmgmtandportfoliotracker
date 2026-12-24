@@ -1,7 +1,8 @@
 package com.wealth.insight.adapter.out.ai;
 
-import com.wealth.insight.domain.Intent;
+import net.jqwik.api.Example;
 import com.wealth.insight.domain.LlmResolution;
+import com.wealth.insight.domain.Intent;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
@@ -21,24 +22,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Task 8.10 — Property 12: No Jackson 2 databind contamination of structured-output records.
  *
- * <p>Asserts {@link LlmResolution} round-trips through the Spring AI
+ * <p>Asserts {@link LlmResolutionPayload} round-trips through the Spring AI
  * 2.0 {@link BeanOutputConverter} (Jackson 3 schema path). General annotations remain on the
  * shared {@code com.fasterxml.jackson.annotation} jar per Jackson 3 migration rules.
  */
 class StructuredOutputJackson3PropertyTest {
 
-    private final BeanOutputConverter<LlmResolution> resolutionConverter =
-            new BeanOutputConverter<>(LlmResolution.class);
+    private final BeanOutputConverter<LlmResolutionPayload> resolutionConverter =
+            new BeanOutputConverter<>(LlmResolutionPayload.class);
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     @Property(tries = 100)
     void p12_llmResolution_roundTripsViaBeanOutputConverter(
-            @ForAll("llmResolutions") LlmResolution original) throws Exception {
-        assertNoJacksonDatabindAnnotations(LlmResolution.class);
-        assertThat(LlmResolution.class.getAnnotation(JsonIgnoreProperties.class)).isNotNull();
+            @ForAll("llmResolutions") LlmResolutionPayload original) throws Exception {
+        assertNoJacksonDatabindAnnotations(LlmResolutionPayload.class);
+        assertThat(LlmResolutionPayload.class.getAnnotation(JsonIgnoreProperties.class)).isNotNull();
 
         String json = mapper.writeValueAsString(original);
-        LlmResolution parsed = resolutionConverter.convert(json);
+        LlmResolutionPayload parsed = resolutionConverter.convert(json);
 
         assertThat(parsed.intent()).isEqualTo(original.intent());
         assertThat(parsed.entities()).isEqualTo(original.entities());
@@ -49,15 +50,24 @@ class StructuredOutputJackson3PropertyTest {
         assertThat(resolutionConverter.getJsonSchema()).contains("intent");
     }
 
+    @Example
+    void anAnswerWithAnExtraFieldStillResolves() {
+        LlmResolutionPayload parsed = resolutionConverter.convert("""
+                {"intent": "ASSET_QUERY", "resolvedTickers": ["AAPL"], "confidence": 0.9}""");
+
+        assertThat(parsed.toDomain()).isEqualTo(new LlmResolution(
+                Intent.ASSET_QUERY, List.of(), List.of("AAPL"), List.of(), null, null));
+    }
+
     @Provide
-    Arbitrary<LlmResolution> llmResolutions() {
+    Arbitrary<LlmResolutionPayload> llmResolutions() {
         Arbitrary<Intent> intents = Arbitraries.of(Intent.class);
         Arbitrary<List<String>> tickers = Arbitraries.of("AAPL", "MSFT", "BTC-USD", "RELIANCE.NS")
                 .list().ofMinSize(0).ofMaxSize(3);
         Arbitrary<String> optionalText = Arbitraries.strings().alpha().ofMinLength(0).ofMaxLength(20);
 
         return Combinators.combine(intents, tickers, tickers, tickers, optionalText, optionalText)
-                .as(LlmResolution::new);
+                .as(LlmResolutionPayload::new);
     }
 
     private static void assertNoJacksonDatabindAnnotations(Class<?> type) {

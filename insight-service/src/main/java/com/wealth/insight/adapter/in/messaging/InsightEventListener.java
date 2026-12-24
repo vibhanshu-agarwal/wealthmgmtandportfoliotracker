@@ -1,6 +1,6 @@
 package com.wealth.insight.adapter.in.messaging;
 
-import com.wealth.insight.application.service.MarketDataService;
+import com.wealth.insight.application.port.in.RecordPriceUpdate;
 import com.wealth.market.events.PriceUpdatedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 /**
  * Kafka consumer for market price updates.
  *
- * <p>Wave 3 / Task 8.1: forwards the full enriched event to {@link MarketDataService},
+ * <p>Wave 3 / Task 8.1: forwards the full enriched event to {@link RecordPriceUpdate},
  * which keys observations by {@code (ticker, observedAt)} identity. Old-shape events
  * (missing {@code observedAt}) are still processed — only the latest-price key is updated
  * and no observation is added to the trend window (no receive-time fabrication).
@@ -21,16 +21,16 @@ public class InsightEventListener {
 
     private static final Logger log = LoggerFactory.getLogger(InsightEventListener.class);
 
-    private final MarketDataService marketDataService;
+    private final RecordPriceUpdate recordPriceUpdate;
 
-    public InsightEventListener(MarketDataService marketDataService) {
-        this.marketDataService = marketDataService;
+    public InsightEventListener(RecordPriceUpdate recordPriceUpdate) {
+        this.recordPriceUpdate = recordPriceUpdate;
     }
 
     @KafkaListener(topics = "market-prices", groupId = "insight-group", containerFactory = "kafkaListenerContainerFactory")
     public void onPriceUpdated(PriceUpdatedEvent event) {
         log.info("Insight: Processing price update for ticker: {} @ {} (observedAt={})",
                 event.ticker(), event.newPrice(), event.observedAt());
-        marketDataService.processUpdate(event);
+        recordPriceUpdate.processUpdate(event);
     }
 }

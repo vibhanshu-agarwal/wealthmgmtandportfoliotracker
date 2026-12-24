@@ -1,14 +1,9 @@
 package com.wealth.insight.adapter.in.web;
 
-import com.wealth.insight.application.port.out.AiInsightService;
-import com.wealth.insight.application.service.MarketDataService;
-import com.wealth.insight.application.service.TickerCatalogService;
-import com.wealth.insight.domain.AdvisorUnavailableException;
-import com.wealth.insight.domain.CatalogEntry;
-import com.wealth.insight.domain.SentimentSource;
+import com.wealth.insight.application.port.in.GetMarketSummary;
 import com.wealth.insight.domain.TickerSummary;
-import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,21 +31,10 @@ public class InsightController {
 
     private static final Logger log = LoggerFactory.getLogger(InsightController.class);
 
-    private final MarketDataService marketDataService;
-    private final AiInsightService aiInsightService;
-    private final TickerCatalogService catalog;
+    private final GetMarketSummary marketSummary;
 
-    public InsightController(MarketDataService marketDataService,
-                             AiInsightService aiInsightService,
-                             TickerCatalogService catalog) {
-        this.marketDataService = marketDataService;
-        this.aiInsightService = aiInsightService;
-        this.catalog = catalog;
-    }
-
-    /** The ticker's catalog quote currency, or null when it is not in the catalog. */
-    private String quoteCurrencyOf(String ticker) {
-        return catalog.find(ticker).map(CatalogEntry::quoteCurrency).orElse(null);
+    public InsightController(GetMarketSummary marketSummary) {
+        this.marketSummary = marketSummary;
     }
 
     @GetMapping("/health")
@@ -72,10 +56,7 @@ public class InsightController {
     @GetMapping("/market-summary")
     public ResponseEntity<Map<String, TickerSummary>> getMarketSummary() {
         try {
-            Map<String, TickerSummary> summaries = new LinkedHashMap<>();
-            marketDataService.getMarketSummary().forEach((ticker, summary) ->
-                    summaries.put(ticker, summary.withQuoteCurrency(quoteCurrencyOf(summary.ticker()))));
-            return ResponseEntity.ok(summaries);
+            return ResponseEntity.ok(marketSummary.all());
         } catch (Exception e) {
             log.error("market-summary endpoint failed", e);
             return ResponseEntity.internalServerError().build();
@@ -91,30 +72,12 @@ public class InsightController {
     @GetMapping("/market-summary/{ticker}")
     public ResponseEntity<?> getTickerSummary(@PathVariable String ticker) {
         try {
-            TickerSummary summary = marketDataService.getTickerSummary(ticker);
-            if (summary == null || summary.latestPrice() == null) {
+            Optional<TickerSummary> summary = marketSummary.byTicker(ticker);
+            if (summary.isEmpty()) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(Map.of("error", "Ticker not found"));
             }
-            String aiSummary = null;
-            SentimentSource aiSummarySource = null;
-            try {
-                aiSummary = aiInsightService.getSentiment(summary.ticker());
-                if (aiSummary != null) {
-                    aiSummarySource = aiInsightService.sentimentSource();
-                }
-            } catch (AdvisorUnavailableException e) {
-                log.warn("AI sentiment unavailable for {}: {}", ticker, e.getMessage());
-            }
-            return ResponseEntity.ok(new TickerSummary(
-                    summary.ticker(),
-                    summary.latestPrice(),
-                    summary.priceHistory(),
-                    summary.trendPercent(),
-                    aiSummary,
-                    quoteCurrencyOf(summary.ticker()),
-                    aiSummarySource
-            ));
+            return ResponseEntity.ok(summary.get());
         } catch (Exception e) {
             log.error("per-ticker summary failed for {}", ticker, e);
             return ResponseEntity.internalServerError().build();

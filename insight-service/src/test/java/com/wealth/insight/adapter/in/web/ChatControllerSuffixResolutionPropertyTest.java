@@ -1,5 +1,7 @@
 package com.wealth.insight.adapter.in.web;
 
+import com.wealth.insight.application.port.in.ChatResponse;
+import com.wealth.insight.application.port.in.ChatRequest;
 import com.wealth.insight.adapter.out.ai.StubAssetResolutionClient;
 import com.wealth.insight.application.service.ChatResolutionService;
 import com.wealth.insight.application.service.ChatResponseBuilder;
