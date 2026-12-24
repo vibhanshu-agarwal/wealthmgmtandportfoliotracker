@@ -207,8 +207,8 @@ class Wave3HonestTrendIT {
         marketDataService.processUpdate(new PriceUpdatedEvent("ACTIVE_TICKER", new BigDecimal("500.00"),
                 "USD", obs, null, null));
 
-        // Stale ticker: manually add to tracked-tickers with an old score (>24h ago)
-        long staleScoreMs = Instant.now().minus(25, ChronoUnit.HOURS).toEpochMilli();
+        // Stale ticker: manually add to tracked-tickers with an old score (>50h ago)
+        long staleScoreMs = Instant.now().minus(51, ChronoUnit.HOURS).toEpochMilli();
         redisTemplate.opsForZSet().add(RedisPriceWindowStore.TRACKED_TICKERS_KEY, "STALE_TICKER", staleScoreMs);
         // Also seed a latest price for it so we can verify it's excluded
         redisTemplate.opsForValue().set(RedisPriceWindowStore.LATEST_KEY_PREFIX + "STALE_TICKER", "999.00");
