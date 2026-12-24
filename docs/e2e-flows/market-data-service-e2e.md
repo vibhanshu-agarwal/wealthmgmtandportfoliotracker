@@ -96,7 +96,7 @@ the application's canonical ticker. Renaming a provider symbol does not rename a
 
 The [Yahoo client](../../market-data-service/src/main/java/com/wealth/market/adapter/out/yahoo/YahooFinanceExternalMarketDataClient.java)
 fetches sequential batches (default 50) and accumulates results before returning. If **any batch
-ultimately fails after the configured retries**, the complete fetch throws: even successful
+fails**, the complete fetch throws: even successful
 batches from that fetch are discarded, and the refresh writes/publishes none of their prices.
 The refresh catches this provider failure and returns normally with last-known data unchanged;
 therefore a successful Job exit does not prove prices updated. A missing ticker in a successful

@@ -8,7 +8,7 @@
 // ── Market Summary ───────────────────────────────────────────────────────────
 
 /**
- * Mirrors {@code com.wealth.insight.dto.TickerSummary}.
+ * Mirrors {@code com.wealth.insight.domain.TickerSummary}.
  *
  * @field ticker       asset ticker symbol (e.g. "AAPL")
  * @field latestPrice  most recent price (BigDecimal → number); null when the ticker has no data
@@ -39,7 +39,7 @@ export type MarketSummaryResponse = Record<string, TickerSummary>;
 // ── Chat ─────────────────────────────────────────────────────────────────────
 
 /**
- * Mirrors {@code com.wealth.insight.dto.ChatRequest}.
+ * Mirrors {@code com.wealth.insight.adapter.in.web.ChatRequest}.
  *
  * @field message user's natural-language question (required)
  * @field ticker  explicit ticker symbol (optional — overrides extraction from message)
@@ -50,7 +50,7 @@ export interface ChatRequest {
 }
 
 /**
- * Mirrors {@code com.wealth.insight.dto.ChatResponse}.
+ * Mirrors {@code com.wealth.insight.adapter.in.web.ChatResponse}.
  *
  * @field response conversational plain-text wrapping the insight data
  */
