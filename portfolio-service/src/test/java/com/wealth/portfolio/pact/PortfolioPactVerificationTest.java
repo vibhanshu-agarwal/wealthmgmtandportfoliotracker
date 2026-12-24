@@ -1,6 +1,10 @@
 package com.wealth.portfolio.pact;
 
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
+import com.wealth.portfolio.domain.composition.HoldingSnapshot;
+import com.wealth.portfolio.domain.composition.StoredHolding;
+import com.wealth.portfolio.domain.composition.StoredPortfolio;
+import com.wealth.portfolio.application.port.in.GetPortfolios;
+import com.wealth.portfolio.application.port.in.GetPortfolioVersion;
 
 import au.com.dius.pact.provider.junit5.PactVerificationContext;
 import au.com.dius.pact.provider.junitsupport.Provider;
@@ -9,8 +13,6 @@ import au.com.dius.pact.provider.junitsupport.loader.PactFolder;
 import au.com.dius.pact.provider.spring.spring7.Spring7MockMvcTestTarget;
 import com.wealth.portfolio.adapter.in.web.GlobalExceptionHandler;
 import com.wealth.portfolio.adapter.in.web.PortfolioController;
-import com.wealth.portfolio.adapter.in.web.PortfolioResponse;
-import com.wealth.portfolio.application.service.PortfolioService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,7 +42,7 @@ import static org.mockito.Mockito.when;
 class PortfolioPactVerificationTest {
 
     @Mock
-    private PortfolioService portfolioService;
+    private GetPortfolios portfolios;
 
     @InjectMocks
     private PortfolioController portfolioController;
@@ -49,7 +51,7 @@ class PortfolioPactVerificationTest {
     void setUp(PactVerificationContext context) {
         Spring7MockMvcTestTarget testTarget = new Spring7MockMvcTestTarget();
         testTarget.setControllers(portfolioController);
-        testTarget.setControllerAdvices(new GlobalExceptionHandler(mock(PortfolioRepository.class)));
+        testTarget.setControllerAdvices(new GlobalExceptionHandler(mock(GetPortfolioVersion.class)));
         context.setTarget(testTarget);
     }
 
@@ -61,12 +63,11 @@ class PortfolioPactVerificationTest {
 
     @State("user has a portfolio with holdings")
     void userHasPortfolioWithHoldings() {
-        var holding = new PortfolioResponse.HoldingResponse(
+        var holding = new StoredHolding(
                 UUID.randomUUID(),
-                "AAPL",
-                BigDecimal.TEN
+                new HoldingSnapshot("AAPL", BigDecimal.TEN, null, null, null, null)
         );
-        var portfolio = new PortfolioResponse(
+        var portfolio = new StoredPortfolio(
                 UUID.randomUUID(),
                 "user-001",
                 Instant.parse("2026-04-15T10:30:00Z"),
@@ -74,6 +75,6 @@ class PortfolioPactVerificationTest {
                 0L,
                 List.of(holding)
         );
-        when(portfolioService.getByUserId(anyString())).thenReturn(List.of(portfolio));
+        when(portfolios.getByUserId(anyString())).thenReturn(List.of(portfolio));
     }
 }

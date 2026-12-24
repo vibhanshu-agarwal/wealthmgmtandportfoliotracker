@@ -1,5 +1,6 @@
 package com.wealth.portfolio.adapter.in.web;
 
+import com.wealth.portfolio.application.port.in.PortfolioSummary;
 import com.wealth.portfolio.domain.FreshnessState;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
@@ -17,7 +18,12 @@ public record AssetPriceFreshnessDto(
         int unknownPriceHoldings,
         int missingPriceHoldings) {
 
-    public static AssetPriceFreshnessDto emptyPortfolio() {
-        return new AssetPriceFreshnessDto(FreshnessState.FRESH, null, 0, 0, 0);
+    public static AssetPriceFreshnessDto from(PortfolioSummary.Freshness freshness) {
+        return new AssetPriceFreshnessDto(
+                freshness.state(),
+                freshness.oldestKnownAssetPriceObservationTimestamp(),
+                freshness.staleHoldings(),
+                freshness.unknownPriceHoldings(),
+                freshness.missingPriceHoldings());
     }
 }

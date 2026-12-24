@@ -1,5 +1,6 @@
 package com.wealth.portfolio;
 
+import com.wealth.portfolio.application.port.out.PriceProjectionStore;
 import com.wealth.catalog.SupportedCatalog;
 import com.wealth.market.events.PriceUpdatedEvent;
 import com.wealth.portfolio.application.service.MarketPriceProjectionService;
@@ -10,17 +11,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -35,7 +34,7 @@ class MarketPriceProjectionCurrencyTest {
     private static final BigDecimal PRICE = new BigDecimal("10.00");
 
     @Mock
-    private JdbcTemplate jdbcTemplate;
+    private PriceProjectionStore prices;
 
     private SupportedCatalog catalog;
     private PriceProjectionSignals signals;
@@ -48,18 +47,18 @@ class MarketPriceProjectionCurrencyTest {
 
     private MarketPriceProjectionService service(boolean rejectUnsupportedEvents) {
         return new MarketPriceProjectionService(
-                jdbcTemplate, catalog, rejectUnsupportedEvents, signals);
+                prices, catalog, rejectUnsupportedEvents, signals);
     }
 
     @Test
     void nullCurrency_resolvableFromCatalog_resolvesAndWrites_regardlessOfGate() {
-        when(jdbcTemplate.update(anyString(), any(), any(), any(), any())).thenReturn(1);
+        when(prices.upsertLatest(any(), any(), any(), any())).thenReturn(1);
 
         service(false)
                 .upsertLatestPrice(new PriceUpdatedEvent("RELIANCE.NS", PRICE, null, null, null, null));
 
-        verify(jdbcTemplate)
-                .update(anyString(), eq("RELIANCE.NS"), eq(PRICE), eq("INR"), any());
+        verify(prices)
+                .upsertLatest(eq("RELIANCE.NS"), eq(PRICE), eq("INR"), any());
         assertThat(signals.discardedCount()).isZero();
     }
 
@@ -68,7 +67,7 @@ class MarketPriceProjectionCurrencyTest {
         service(false)
                 .upsertLatestPrice(new PriceUpdatedEvent("NOT_IN_CATALOG", PRICE, null, null, null, null));
 
-        verify(jdbcTemplate, never()).update(anyString(), (Object[]) any());
+        verifyNoInteractions(prices);
         assertThat(signals.discardedCount()).isEqualTo(1);
         assertThat(signals.lastDiscardReason()).isEqualTo("CURRENCY_UNRESOLVABLE");
     }
@@ -85,19 +84,19 @@ class MarketPriceProjectionCurrencyTest {
                 .extracting(t -> ((RejectedPriceEventException) t).reason())
                 .isEqualTo(RejectedPriceEventException.Reason.CURRENCY_UNRESOLVABLE);
 
-        verify(jdbcTemplate, never()).update(anyString(), (Object[]) any());
+        verifyNoInteractions(prices);
     }
 
     @Test
     void tickerAbsent_nonNullCurrency_gateOff_writesPreExistingAndCounts() {
-        when(jdbcTemplate.update(anyString(), any(), any(), any(), any())).thenReturn(1);
+        when(prices.upsertLatest(any(), any(), any(), any())).thenReturn(1);
 
         service(false)
                 .upsertLatestPrice(
                         new PriceUpdatedEvent("NOT_IN_CATALOG", PRICE, "USD", null, null, null));
 
-        verify(jdbcTemplate)
-                .update(anyString(), eq("NOT_IN_CATALOG"), eq(PRICE), eq("USD"), any());
+        verify(prices)
+                .upsertLatest(eq("NOT_IN_CATALOG"), eq(PRICE), eq("USD"), any());
         assertThat(signals.discardedCount()).isEqualTo(1);
         assertThat(signals.lastDiscardReason()).isEqualTo("TICKER_ABSENT");
     }
@@ -114,19 +113,19 @@ class MarketPriceProjectionCurrencyTest {
                 .extracting(t -> ((RejectedPriceEventException) t).reason())
                 .isEqualTo(RejectedPriceEventException.Reason.TICKER_ABSENT);
 
-        verify(jdbcTemplate, never()).update(anyString(), (Object[]) any());
+        verifyNoInteractions(prices);
     }
 
     @Test
     void currencyMismatch_gateOff_writesIncomingAndCounts() {
-        when(jdbcTemplate.update(anyString(), any(), any(), any(), any())).thenReturn(1);
+        when(prices.upsertLatest(any(), any(), any(), any())).thenReturn(1);
 
         service(false)
                 .upsertLatestPrice(
                         new PriceUpdatedEvent("RELIANCE.NS", PRICE, "USD", null, null, null));
 
-        verify(jdbcTemplate)
-                .update(anyString(), eq("RELIANCE.NS"), eq(PRICE), eq("USD"), any());
+        verify(prices)
+                .upsertLatest(eq("RELIANCE.NS"), eq(PRICE), eq("USD"), any());
         assertThat(signals.discardedCount()).isEqualTo(1);
         assertThat(signals.lastDiscardReason()).isEqualTo("CURRENCY_MISMATCH");
     }
@@ -143,19 +142,19 @@ class MarketPriceProjectionCurrencyTest {
                 .extracting(t -> ((RejectedPriceEventException) t).reason())
                 .isEqualTo(RejectedPriceEventException.Reason.CURRENCY_MISMATCH);
 
-        verify(jdbcTemplate, never()).update(anyString(), (Object[]) any());
+        verifyNoInteractions(prices);
     }
 
     @Test
     void matchingNonNullCurrency_isNotAltered() {
-        when(jdbcTemplate.update(anyString(), any(), any(), any(), any())).thenReturn(1);
+        when(prices.upsertLatest(any(), any(), any(), any())).thenReturn(1);
 
         service(false)
                 .upsertLatestPrice(
                         new PriceUpdatedEvent("RELIANCE.NS", PRICE, "INR", null, null, null));
 
-        verify(jdbcTemplate)
-                .update(anyString(), eq("RELIANCE.NS"), eq(PRICE), eq("INR"), any());
+        verify(prices)
+                .upsertLatest(eq("RELIANCE.NS"), eq(PRICE), eq("INR"), any());
         assertThat(signals.discardedCount()).isZero();
     }
 }

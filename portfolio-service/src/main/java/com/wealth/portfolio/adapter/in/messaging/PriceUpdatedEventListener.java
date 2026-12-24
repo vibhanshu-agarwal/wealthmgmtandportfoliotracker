@@ -1,6 +1,6 @@
 package com.wealth.portfolio.adapter.in.messaging;
 
-import com.wealth.portfolio.application.service.MarketPriceProjectionService;
+import com.wealth.portfolio.application.port.in.ProjectPrice;
 
 import com.wealth.market.events.PriceUpdatedEvent;
 import org.slf4j.Logger;
@@ -16,7 +16,7 @@ import java.math.BigDecimal;
  * Kafka consumer boundary for market price updates.
  *
  * <p>The listener validates the incoming event before delegating to
- * {@link MarketPriceProjectionService}. Invalid events throw {@link MalformedEventException},
+ * {@link ProjectPrice}. Invalid events throw {@link MalformedEventException},
  * which is registered as non-retryable and routes directly to {@code market-prices.DLT}.
  */
 @Service
@@ -24,10 +24,10 @@ public class PriceUpdatedEventListener {
 
     private static final Logger log = LoggerFactory.getLogger(PriceUpdatedEventListener.class);
 
-    private final MarketPriceProjectionService marketPriceProjectionService;
+    private final ProjectPrice projectPrice;
 
-    public PriceUpdatedEventListener(MarketPriceProjectionService marketPriceProjectionService) {
-        this.marketPriceProjectionService = marketPriceProjectionService;
+    public PriceUpdatedEventListener(ProjectPrice projectPrice) {
+        this.projectPrice = projectPrice;
     }
 
     @KafkaListener(
@@ -54,7 +54,7 @@ public class PriceUpdatedEventListener {
         }
 
         log.info("Kafka: Price update received: {} @ {}", event.ticker(), event.newPrice());
-        marketPriceProjectionService.upsertLatestPrice(event);
+        projectPrice.upsertLatestPrice(event);
     }
 
     @KafkaListener(

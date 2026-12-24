@@ -1,7 +1,7 @@
 package com.wealth.portfolio.adapter.in.web;
 
+import com.wealth.portfolio.application.port.in.GetPortfolioVersion;
 import com.wealth.catalog.UnsupportedAssetException;
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
 
 import static org.mockito.Mockito.mock;
 import org.junit.jupiter.api.Test;
@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class GlobalExceptionHandlerUnsupportedAssetTest {
 
-    private final GlobalExceptionHandler handler = new GlobalExceptionHandler(mock(PortfolioRepository.class));
+    private final GlobalExceptionHandler handler = new GlobalExceptionHandler(mock(GetPortfolioVersion.class));
 
     @Test
     void mapsUnsupportedAssetTo422Contract() {

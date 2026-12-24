@@ -1,5 +1,6 @@
 package com.wealth.portfolio.adapter.out.persistence.diagnostics;
 
+import com.wealth.portfolio.adapter.out.persistence.PostgresDemoSeedLock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -375,7 +376,7 @@ class SpecA912PooledSessionReadOnlyProvenanceIT {
                                                 try (var ps =
                                                         connection.prepareStatement(
                                                                 "SELECT pg_advisory_xact_lock(?)")) {
-                                                    ps.setLong(1, DemoPortfolioInitializer.ADVISORY_LOCK_KEY);
+                                                    ps.setLong(1, PostgresDemoSeedLock.ADVISORY_LOCK_KEY);
                                                     ps.execute();
                                                 }
                                             });

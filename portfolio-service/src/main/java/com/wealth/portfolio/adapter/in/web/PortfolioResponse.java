@@ -1,5 +1,6 @@
 package com.wealth.portfolio.adapter.in.web;
 
+import com.wealth.portfolio.domain.composition.StoredPortfolio;
 
 import com.wealth.portfolio.adapter.in.web.composition.ToPlainStringSerializer;
 import tools.jackson.databind.annotation.JsonSerialize;
@@ -12,7 +13,7 @@ import java.util.UUID;
 /**
  * Read-only projection returned by the Portfolio REST API.
  *
- * <p>This record is the only type that crosses the HTTP boundary — JPA entities are
+ * <p>This record is the only type that crosses the HTTP boundary — domain records are
  * never serialised directly, keeping the API contract decoupled from the persistence model.
  *
  * @param id        portfolio identifier
@@ -31,6 +32,18 @@ public record PortfolioResponse(
         long version,
         List<HoldingResponse> holdings
 ) {
+
+    public static PortfolioResponse from(StoredPortfolio portfolio) {
+        return new PortfolioResponse(
+                portfolio.id(),
+                portfolio.userId(),
+                portfolio.createdAt(),
+                portfolio.updatedAt(),
+                portfolio.version(),
+                portfolio.holdings().stream()
+                        .map(h -> new HoldingResponse(h.id(), h.state().ticker(), h.state().quantity()))
+                        .toList());
+    }
 
     /**
      * A single asset holding within the portfolio.

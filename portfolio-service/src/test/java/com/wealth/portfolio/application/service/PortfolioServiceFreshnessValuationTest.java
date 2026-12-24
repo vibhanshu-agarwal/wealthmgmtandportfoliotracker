@@ -1,8 +1,8 @@
 package com.wealth.portfolio.application.service;
 
-import com.wealth.portfolio.adapter.in.web.PortfolioSummaryDto;
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
-import com.wealth.portfolio.adapter.out.persistence.UserRepository;
+import com.wealth.portfolio.application.port.out.ValuationStore;
+import com.wealth.portfolio.application.port.out.PortfolioStore;
+import com.wealth.portfolio.application.port.in.PortfolioSummary;
 import com.wealth.portfolio.application.AssetPriceFreshnessProperties;
 import com.wealth.portfolio.application.FxProperties;
 import com.wealth.portfolio.application.port.out.FxRateProvider;
@@ -14,8 +14,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -39,9 +37,8 @@ class PortfolioServiceFreshnessValuationTest {
     private static final Instant NOWISH = Instant.now();
 
     @Mock FxRateProvider fxRateProvider;
-    @Mock PortfolioRepository portfolioRepository;
-    @Mock JdbcTemplate jdbcTemplate;
-    @Mock UserRepository userRepository;
+    @Mock PortfolioStore portfolioStore;
+    @Mock ValuationStore valuationStore;
 
     PortfolioService service;
 
@@ -49,22 +46,21 @@ class PortfolioServiceFreshnessValuationTest {
     void setUp() {
         service =
                 new PortfolioService(
-                        portfolioRepository,
-                        jdbcTemplate,
-                        userRepository,
+                        portfolioStore,
+                        valuationStore,
                         fxRateProvider,
                         new FxProperties("USD", null, null, null),
                         AssetPriceFreshnessProperties.defaults());
-        when(userRepository.existsById(UUID.fromString(USER_ID))).thenReturn(true);
-        when(portfolioRepository.findByUserId(USER_ID)).thenReturn(List.of());
+        when(portfolioStore.userExists(UUID.fromString(USER_ID))).thenReturn(true);
+        when(portfolioStore.findByUserId(USER_ID)).thenReturn(List.of());
     }
 
     @Test
     void emptyPortfolio_isFreshWithZeroCountsAndAbsentTimestamp() {
-        when(jdbcTemplate.query(any(String.class), any(RowMapper.class), any(Object[].class)))
+        when(valuationStore.holdingRows(USER_ID))
                 .thenReturn(List.of());
 
-        PortfolioSummaryDto summary = service.getSummary(USER_ID);
+        PortfolioSummary summary = service.getSummary(USER_ID);
 
         assertThat(summary.totalValue()).isEqualByComparingTo("0");
         assertThat(summary.partialValuation()).isFalse();
@@ -76,10 +72,9 @@ class PortfolioServiceFreshnessValuationTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void staleHolding_isIncludedInTotal_andDoesNotSetPartialValuation() {
         Instant staleAt = NOWISH.minusSeconds(51 * 3600);
-        when(jdbcTemplate.query(any(String.class), any(RowMapper.class), any(Object[].class)))
+        when(valuationStore.holdingRows(USER_ID))
                 .thenReturn(
                         List.of(
                                 new HoldingValuationRow(
@@ -90,7 +85,7 @@ class PortfolioServiceFreshnessValuationTest {
                                         true,
                                         staleAt)));
 
-        PortfolioSummaryDto summary = service.getSummary(USER_ID);
+        PortfolioSummary summary = service.getSummary(USER_ID);
 
         assertThat(summary.totalValue()).isEqualByComparingTo("1000.0000");
         assertThat(summary.partialValuation()).isFalse();
@@ -101,9 +96,8 @@ class PortfolioServiceFreshnessValuationTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void unknownHolding_isIncludedInTotal() {
-        when(jdbcTemplate.query(any(String.class), any(RowMapper.class), any(Object[].class)))
+        when(valuationStore.holdingRows(USER_ID))
                 .thenReturn(
                         List.of(
                                 new HoldingValuationRow(
@@ -114,7 +108,7 @@ class PortfolioServiceFreshnessValuationTest {
                                         true,
                                         null)));
 
-        PortfolioSummaryDto summary = service.getSummary(USER_ID);
+        PortfolioSummary summary = service.getSummary(USER_ID);
 
         assertThat(summary.totalValue()).isEqualByComparingTo("1000.0000");
         assertThat(summary.partialValuation()).isFalse();
@@ -124,16 +118,15 @@ class PortfolioServiceFreshnessValuationTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void missingHolding_isExcludedAndSetsPartialValuation() {
-        when(jdbcTemplate.query(any(String.class), any(RowMapper.class), any(Object[].class)))
+        when(valuationStore.holdingRows(USER_ID))
                 .thenReturn(
                         List.of(
                                 new HoldingValuationRow("AAPL", new BigDecimal("5"), new BigDecimal("200"), "USD"),
                                 new HoldingValuationRow(
                                         "MSFT", new BigDecimal("1"), null, null, false, null)));
 
-        PortfolioSummaryDto summary = service.getSummary(USER_ID);
+        PortfolioSummary summary = service.getSummary(USER_ID);
 
         assertThat(summary.totalValue()).isEqualByComparingTo("1000.0000");
         assertThat(summary.partialValuation()).isTrue();
@@ -142,10 +135,9 @@ class PortfolioServiceFreshnessValuationTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void unavailableFx_stillExcludesAndSetsPartialValuation_withoutChangingFreshnessMeaning() {
         Instant observedAt = NOWISH.minusSeconds(3600);
-        when(jdbcTemplate.query(any(String.class), any(RowMapper.class), any(Object[].class)))
+        when(valuationStore.holdingRows(USER_ID))
                 .thenReturn(
                         List.of(
                                 new HoldingValuationRow(
@@ -165,7 +157,7 @@ class PortfolioServiceFreshnessValuationTest {
         when(fxRateProvider.getRate("XYZ", "USD"))
                 .thenThrow(new FxRateUnavailableException("XYZ", "USD", null));
 
-        PortfolioSummaryDto summary = service.getSummary(USER_ID);
+        PortfolioSummary summary = service.getSummary(USER_ID);
 
         assertThat(summary.totalValue()).isEqualByComparingTo("1000.0000");
         assertThat(summary.partialValuation()).isTrue();

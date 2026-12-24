@@ -1,6 +1,7 @@
 package com.wealth.portfolio.adapter.in.web;
 
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
+import com.wealth.portfolio.application.service.FxRatesService;
+import com.wealth.portfolio.application.port.in.GetPortfolioVersion;
 import com.wealth.portfolio.application.FxProperties;
 import com.wealth.portfolio.application.port.out.FxRateProvider;
 import com.wealth.portfolio.domain.FxRateUnavailableException;
@@ -39,8 +40,8 @@ class FxRatesControllerTest {
         provider = mock(FxRateProvider.class);
         FxProperties props = new FxProperties("USD", null, null, null);
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new FxRatesController(provider, props))
-                .setControllerAdvice(new GlobalExceptionHandler(mock(PortfolioRepository.class)))
+                .standaloneSetup(new FxRatesController(new FxRatesService(provider, props)))
+                .setControllerAdvice(new GlobalExceptionHandler(mock(GetPortfolioVersion.class)))
                 .build();
     }
 

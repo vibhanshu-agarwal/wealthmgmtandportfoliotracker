@@ -1,17 +1,20 @@
 package com.wealth.portfolio.application.service.demo;
 
+import java.time.Clock;
+import org.springframework.jdbc.core.JdbcTemplate;
+import com.wealth.portfolio.adapter.out.persistence.UserRepository;
+import com.wealth.portfolio.adapter.out.persistence.PostgresDemoSeedLock;
+import com.wealth.portfolio.adapter.out.persistence.JpaPortfolioStore;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.wealth.portfolio.adapter.out.persistence.AssetHolding;
-import com.wealth.portfolio.adapter.out.persistence.AssetHoldingRepository;
 import com.wealth.portfolio.adapter.out.persistence.Portfolio;
 import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
 import jakarta.persistence.EntityManager;
 import org.hibernate.Session;
 import org.hibernate.jdbc.Work;
 import org.junit.jupiter.api.AfterEach;
-import com.wealth.portfolio.adapter.out.persistence.diagnostics.SpecA912StartupTransactionDiagnostics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,7 +22,6 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -41,6 +43,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -64,7 +67,6 @@ class DemoPortfolioInitializerTest {
     @Mock private Connection connection;
     @Mock private PreparedStatement preparedStatement;
     @Mock private PortfolioRepository portfolioRepository;
-    @Mock private AssetHoldingRepository assetHoldingRepository;
     @Mock private PortfolioSeedService seedService;
 
     private ListAppender<ILoggingEvent> logAppender;
@@ -92,21 +94,8 @@ class DemoPortfolioInitializerTest {
     }
 
     @Test
-    void run_whenGateOff_doesNotTouchTheDatabase() {
-        DemoPortfolioInitializer initializer = initializer(false);
-
-        initializer.run(new DefaultApplicationArguments());
-
-        verify(entityManager, never()).unwrap(any());
-        verify(portfolioRepository, never()).findByUserId(any());
-        verify(assetHoldingRepository, never()).findByPortfolio(any());
-        verify(seedService, never()).seed(any(), anyLong());
-        verify(seedService, never()).desiredHoldings(any());
-    }
-
-    @Test
     void converge_whenDemoPortfolioAbsent_seedsDemoUserOnly() {
-        DemoPortfolioInitializer initializer = initializer(true);
+        DemoPortfolioInitializer initializer = initializer();
         when(portfolioRepository.findByUserId(DemoPortfolioInitializer.DEMO_USER_ID))
                 .thenReturn(List.of());
         when(seedService.desiredHoldings(DemoPortfolioInitializer.DEMO_USER_ID))
@@ -129,12 +118,12 @@ class DemoPortfolioInitializerTest {
 
     @Test
     void converge_whenHoldingsMatchDesiredState_isNoOp() {
-        DemoPortfolioInitializer initializer = initializer(true);
+        DemoPortfolioInitializer initializer = initializer();
         Portfolio portfolio = portfolioWithId();
         AssetHolding holding = matchingHolding(portfolio, AAPL_DESIRED);
         when(portfolioRepository.findByUserId(DemoPortfolioInitializer.DEMO_USER_ID))
                 .thenReturn(List.of(portfolio));
-        when(assetHoldingRepository.findByPortfolio(portfolio)).thenReturn(List.of(holding));
+        portfolio.addHolding(holding);
         when(seedService.desiredHoldings(DemoPortfolioInitializer.DEMO_USER_ID))
                 .thenReturn(List.of(AAPL_DESIRED));
 
@@ -160,7 +149,7 @@ class DemoPortfolioInitializerTest {
 
     @Test
     void converge_whenExtraTickerPresent_reseeds() {
-        DemoPortfolioInitializer initializer = initializer(true);
+        DemoPortfolioInitializer initializer = initializer();
         Portfolio portfolio = portfolioWithId();
         AssetHolding aapl = matchingHolding(portfolio, AAPL_DESIRED);
         AssetHolding extra = new AssetHolding(portfolio, "ZZZZ", BigDecimal.ONE);
@@ -170,7 +159,8 @@ class DemoPortfolioInitializerTest {
         extra.setCostBasisAsOf(ANCHOR);
         when(portfolioRepository.findByUserId(DemoPortfolioInitializer.DEMO_USER_ID))
                 .thenReturn(List.of(portfolio));
-        when(assetHoldingRepository.findByPortfolio(portfolio)).thenReturn(List.of(aapl, extra));
+        portfolio.addHolding(aapl);
+        portfolio.addHolding(extra);
         when(seedService.desiredHoldings(DemoPortfolioInitializer.DEMO_USER_ID))
                 .thenReturn(List.of(AAPL_DESIRED));
 
@@ -180,11 +170,10 @@ class DemoPortfolioInitializerTest {
 
     @Test
     void converge_whenTickerMissing_reseeds() {
-        DemoPortfolioInitializer initializer = initializer(true);
+        DemoPortfolioInitializer initializer = initializer();
         Portfolio portfolio = portfolioWithId();
         when(portfolioRepository.findByUserId(DemoPortfolioInitializer.DEMO_USER_ID))
                 .thenReturn(List.of(portfolio));
-        when(assetHoldingRepository.findByPortfolio(portfolio)).thenReturn(List.of());
         when(seedService.desiredHoldings(DemoPortfolioInitializer.DEMO_USER_ID))
                 .thenReturn(List.of(AAPL_DESIRED));
 
@@ -194,7 +183,7 @@ class DemoPortfolioInitializerTest {
 
     @Test
     void converge_acquiresAdvisoryLockBeforeCompareOrSeed() {
-        DemoPortfolioInitializer initializer = initializer(true);
+        DemoPortfolioInitializer initializer = initializer();
         when(portfolioRepository.findByUserId(DemoPortfolioInitializer.DEMO_USER_ID))
                 .thenReturn(List.of());
         when(seedService.desiredHoldings(DemoPortfolioInitializer.DEMO_USER_ID))
@@ -215,11 +204,10 @@ class DemoPortfolioInitializerTest {
      */
     @Test
     void converge_freezesTheObservedVersionWithoutASecondRead() {
-        DemoPortfolioInitializer initializer = initializer(true);
+        DemoPortfolioInitializer initializer = initializer();
         Portfolio portfolio = portfolioWithId();
         when(portfolioRepository.findByUserId(DemoPortfolioInitializer.DEMO_USER_ID))
                 .thenReturn(List.of(portfolio));
-        when(assetHoldingRepository.findByPortfolio(portfolio)).thenReturn(List.of());
         when(seedService.desiredHoldings(DemoPortfolioInitializer.DEMO_USER_ID))
                 .thenReturn(List.of(AAPL_DESIRED));
 
@@ -236,11 +224,10 @@ class DemoPortfolioInitializerTest {
      */
     @Test
     void converge_versionConflictPropagatesWithoutRetryOrSilentSuccess() {
-        DemoPortfolioInitializer initializer = initializer(true);
+        DemoPortfolioInitializer initializer = initializer();
         Portfolio portfolio = portfolioWithId();
         when(portfolioRepository.findByUserId(DemoPortfolioInitializer.DEMO_USER_ID))
                 .thenReturn(List.of(portfolio));
-        when(assetHoldingRepository.findByPortfolio(portfolio)).thenReturn(List.of());
         when(seedService.desiredHoldings(DemoPortfolioInitializer.DEMO_USER_ID))
                 .thenReturn(List.of(AAPL_DESIRED));
         when(seedService.seed(DemoPortfolioInitializer.DEMO_USER_ID, OBSERVED_VERSION))
@@ -259,13 +246,13 @@ class DemoPortfolioInitializerTest {
     }
 
     private void assertReseedsWhen(java.util.function.Consumer<AssetHolding> mutator) {
-        DemoPortfolioInitializer initializer = initializer(true);
+        DemoPortfolioInitializer initializer = initializer();
         Portfolio portfolio = portfolioWithId();
         AssetHolding holding = matchingHolding(portfolio, AAPL_DESIRED);
         mutator.accept(holding);
         when(portfolioRepository.findByUserId(DemoPortfolioInitializer.DEMO_USER_ID))
                 .thenReturn(List.of(portfolio));
-        when(assetHoldingRepository.findByPortfolio(portfolio)).thenReturn(List.of(holding));
+        portfolio.addHolding(holding);
         when(seedService.desiredHoldings(DemoPortfolioInitializer.DEMO_USER_ID))
                 .thenReturn(List.of(AAPL_DESIRED));
 
@@ -273,19 +260,17 @@ class DemoPortfolioInitializerTest {
         verify(seedService).seed(DemoPortfolioInitializer.DEMO_USER_ID, OBSERVED_VERSION);
     }
 
-    private DemoPortfolioInitializer initializer(boolean seedOnStartup) {
+    private DemoPortfolioInitializer initializer() {
         return new DemoPortfolioInitializer(
-                new DemoProperties(seedOnStartup, ANCHOR),
-                entityManager,
-                portfolioRepository,
-                assetHoldingRepository,
+                new JpaPortfolioStore(
+                        portfolioRepository,
+                        mock(UserRepository.class),
+                        mock(JdbcTemplate.class),
+                        entityManager,
+                        Clock.systemUTC()),
+                new PostgresDemoSeedLock(entityManager),
                 seedService,
-                passthroughTransactionManager(),
-                noopDiagnostics());
-    }
-
-    private static SpecA912StartupTransactionDiagnostics noopDiagnostics() {
-        return org.mockito.Mockito.mock(SpecA912StartupTransactionDiagnostics.class);
+                passthroughTransactionManager());
     }
 
     private static PlatformTransactionManager passthroughTransactionManager() {

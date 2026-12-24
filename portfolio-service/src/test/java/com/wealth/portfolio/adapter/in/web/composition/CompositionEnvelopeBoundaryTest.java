@@ -1,8 +1,8 @@
 package com.wealth.portfolio.adapter.in.web.composition;
 
+import com.wealth.portfolio.application.port.in.GetPortfolioVersion;
 
 import com.wealth.portfolio.adapter.in.web.GlobalExceptionHandler;
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
 import jakarta.validation.Valid;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,7 @@ class CompositionEnvelopeBoundaryTest {
     void setUp() {
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new BoundaryProbeController())
-                .setControllerAdvice(new GlobalExceptionHandler(mock(PortfolioRepository.class)))
+                .setControllerAdvice(new GlobalExceptionHandler(mock(GetPortfolioVersion.class)))
                 .build();
     }
 

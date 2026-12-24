@@ -85,7 +85,7 @@ Identity is handled at the edge: the `api-gateway` owns login and self-service s
 
 ### 🧭 Hexagonal Packages
 
-`portfolio-service`, `market-data-service` and `insight-service` share one layout: `domain` holds the business rules, `application` the use cases and their ports, `adapter.in` the controllers, Kafka listeners and jobs, and `adapter.out` the databases, caches and external clients. The gateway has no business domain, so it is grouped by feature. An ArchUnit test enforces the layers in `market-data-service` and `insight-service`; `portfolio-service` follows. [ADR-006](docs/adr/ADR-006-hexagonal-packages.md) explains the choices.
+`portfolio-service`, `market-data-service` and `insight-service` share one layout: `domain` holds the business rules, `application` the use cases and their ports, `adapter.in` the controllers, Kafka listeners and jobs, and `adapter.out` the databases, caches and external clients. The gateway has no business domain, so it is grouped by feature. An ArchUnit test in each of the three enforces the layers. [ADR-006](docs/adr/ADR-006-hexagonal-packages.md) explains the choices.
 
 ### 🛡️ Enforcing Boundaries
 

@@ -1,24 +1,22 @@
 package com.wealth.portfolio.application.service;
 
+import com.wealth.portfolio.application.port.out.PriceProjectionStore.StoredPrice;
+import com.wealth.portfolio.application.port.out.PriceProjectionStore;
+import com.wealth.portfolio.application.port.in.ProjectPrice;
 import com.wealth.catalog.CatalogEntry;
 import com.wealth.catalog.SupportedCatalog;
 import com.wealth.market.events.PriceUpdatedEvent;
-import com.wealth.portfolio.adapter.out.persistence.UtcTimestamps;
 import com.wealth.portfolio.domain.ObservationConflictException;
 import com.wealth.portfolio.domain.RejectedPriceEventException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -29,46 +27,27 @@ import java.util.Optional;
  * {@code market_prices} and {@code market_price_history}.
  */
 @Service
-public class MarketPriceProjectionService {
+public class MarketPriceProjectionService implements ProjectPrice {
 
     private static final Logger log = LoggerFactory.getLogger(MarketPriceProjectionService.class);
 
-    private static final String UPSERT_SQL =
-            """
-            INSERT INTO market_prices (ticker, current_price, quote_currency, observed_at, updated_at)
-            VALUES (?, ?, ?, ?, now() AT TIME ZONE 'UTC')
-            ON CONFLICT (ticker) DO UPDATE
-               SET current_price  = EXCLUDED.current_price,
-                   quote_currency = EXCLUDED.quote_currency,
-                   observed_at    = EXCLUDED.observed_at,
-                   updated_at     = EXCLUDED.updated_at
-             WHERE market_prices.observed_at IS NULL
-                OR EXCLUDED.observed_at > market_prices.observed_at
-            """;
-
-    private static final String HISTORY_INSERT_SQL =
-            """
-            INSERT INTO market_price_history (ticker, quote_currency, price, observed_at)
-            VALUES (?, ?, ?, ?)
-            ON CONFLICT (ticker, observed_at) DO NOTHING
-            """;
-
-    private final JdbcTemplate jdbcTemplate;
+    private final PriceProjectionStore prices;
     private final SupportedCatalog catalog;
     private final boolean rejectUnsupportedEvents;
     private final PriceProjectionSignals signals;
 
     public MarketPriceProjectionService(
-            JdbcTemplate jdbcTemplate,
+            PriceProjectionStore prices,
             SupportedCatalog catalog,
             @Value("${app.catalog.reject-unsupported-events:true}") boolean rejectUnsupportedEvents,
             PriceProjectionSignals signals) {
-        this.jdbcTemplate = jdbcTemplate;
+        this.prices = prices;
         this.catalog = catalog;
         this.rejectUnsupportedEvents = rejectUnsupportedEvents;
         this.signals = signals;
     }
 
+    @Override
     @Transactional
     public int upsertLatestPrice(PriceUpdatedEvent event) {
         Instant observedAt =
@@ -82,15 +61,7 @@ public class MarketPriceProjectionService {
             signals.undatedEvent(event.ticker());
         }
 
-        // UTC wall-clock, independent of the JVM zone (see UtcTimestamps).
-        LocalDateTime observedAtUtc = UtcTimestamps.toUtc(observedAt);
-        int rows =
-                jdbcTemplate.update(
-                        UPSERT_SQL,
-                        event.ticker(),
-                        event.newPrice(),
-                        currency,
-                        observedAtUtc);
+        int rows = prices.upsertLatest(event.ticker(), event.newPrice(), currency, observedAt);
 
         if (rows == 0 && observedAt != null) {
             disambiguateZeroRowResult(event.ticker(), event.newPrice(), currency, observedAt);
@@ -152,22 +123,11 @@ public class MarketPriceProjectionService {
 
     private void disambiguateZeroRowResult(
             String ticker, BigDecimal incomingPrice, String incomingCurrency, Instant incomingObservedAt) {
-        List<StoredLatest> rows =
-                jdbcTemplate.query(
-                        """
-                        SELECT current_price, quote_currency, observed_at
-                          FROM market_prices
-                         WHERE ticker = ?
-                        """,
-                        (rs, i) -> new StoredLatest(
-                                rs.getBigDecimal("current_price"),
-                                rs.getString("quote_currency"),
-                                UtcTimestamps.readUtc(rs, "observed_at")),
-                        ticker);
-        if (rows.isEmpty()) {
+        Optional<StoredPrice> latest = prices.findLatest(ticker);
+        if (latest.isEmpty()) {
             return;
         }
-        StoredLatest stored = rows.get(0);
+        StoredPrice stored = latest.get();
         if (stored.observedAt() == null || !stored.observedAt().equals(incomingObservedAt)) {
             return;
         }
@@ -184,28 +144,16 @@ public class MarketPriceProjectionService {
                 "equal observed_at " + incomingObservedAt + " with conflicting payload");
     }
 
-    private record StoredLatest(BigDecimal price, String currency, Instant observedAt) {}
-
     private void appendHistory(
             String ticker, String currency, BigDecimal price, Instant observedAt) {
-        LocalDateTime observedAtUtc = UtcTimestamps.toUtc(observedAt);
-        int historyRows = jdbcTemplate.update(HISTORY_INSERT_SQL, ticker, currency, price, observedAtUtc);
+        int historyRows = prices.appendHistory(ticker, price, currency, observedAt);
         if (historyRows > 0) {
             log.debug("History row appended for ticker {} at {}", ticker, observedAt);
             return;
         }
-        Map<String, Object> stored =
-                jdbcTemplate.queryForMap(
-                        """
-                        SELECT price, quote_currency
-                          FROM market_price_history
-                         WHERE ticker = ? AND observed_at = ?
-                        """,
-                        ticker,
-                        observedAtUtc);
-        BigDecimal storedPrice = (BigDecimal) stored.get("price");
-        String storedCurrency = (String) stored.get("quote_currency");
-        boolean identical = storedPrice.compareTo(price) == 0 && currency.equals(storedCurrency);
+        StoredPrice stored = prices.findHistory(ticker, observedAt);
+        boolean identical =
+                stored.price().compareTo(price) == 0 && currency.equals(stored.currency());
         if (identical) {
             log.debug("Idempotent history skip for ticker {} at {}", ticker, observedAt);
             return;

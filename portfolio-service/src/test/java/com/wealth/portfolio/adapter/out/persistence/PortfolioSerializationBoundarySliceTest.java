@@ -1,9 +1,11 @@
 package com.wealth.portfolio.adapter.out.persistence;
 
+import com.wealth.portfolio.application.port.in.GetPortfolioVersion;
+import com.wealth.portfolio.domain.FreshnessState;
+import com.wealth.portfolio.application.port.in.PortfolioSummary;
+import com.wealth.portfolio.application.port.in.GetPortfolioSummary;
 import com.wealth.portfolio.adapter.in.web.GlobalExceptionHandler;
 import com.wealth.portfolio.adapter.in.web.PortfolioSummaryController;
-import com.wealth.portfolio.adapter.in.web.PortfolioSummaryDto;
-import com.wealth.portfolio.application.service.PortfolioService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -51,10 +53,10 @@ class PortfolioSerializationBoundarySliceTest {
     JsonMapper jsonMapper;
 
     @MockitoBean
-    PortfolioService portfolioService;
+    GetPortfolioSummary portfolioSummary;
 
     @MockitoBean
-    PortfolioRepository portfolioRepository;
+    GetPortfolioVersion portfolioVersion;
 
     @Test
     void autoconfiguredMapper_isJackson3JsonMapper() {
@@ -64,9 +66,15 @@ class PortfolioSerializationBoundarySliceTest {
 
     @Test
     void summaryResponse_serializesBigDecimalViaAutoconfiguredMapper() throws Exception {
-        var summary = new PortfolioSummaryDto(
-                USER_ID, 2, 5, new BigDecimal("12345.67"), "USD", true);
-        when(portfolioService.getSummary(USER_ID)).thenReturn(summary);
+        var summary = new PortfolioSummary(
+                USER_ID,
+                2,
+                5,
+                new BigDecimal("12345.67"),
+                "USD",
+                true,
+                new PortfolioSummary.Freshness(FreshnessState.FRESH, null, 0, 0, 0));
+        when(portfolioSummary.getSummary(USER_ID)).thenReturn(summary);
 
         mockMvc.perform(get("/api/portfolio/summary").header("X-User-Id", USER_ID))
                 .andExpect(status().isOk())

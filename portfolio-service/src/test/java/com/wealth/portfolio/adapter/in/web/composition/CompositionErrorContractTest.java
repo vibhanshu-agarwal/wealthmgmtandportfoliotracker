@@ -1,9 +1,8 @@
 package com.wealth.portfolio.adapter.in.web.composition;
 
+import com.wealth.portfolio.application.port.in.GetPortfolioVersion;
 import com.wealth.catalog.UnsupportedAssetException;
 import com.wealth.portfolio.adapter.in.web.GlobalExceptionHandler;
-import com.wealth.portfolio.adapter.out.persistence.Portfolio;
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
 import com.wealth.portfolio.application.service.composition.CompositionCatalogValidator;
 import com.wealth.portfolio.application.service.composition.HoldingReplacementService;
 import com.wealth.portfolio.application.service.composition.TuplePreparer;
@@ -20,7 +19,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -40,7 +38,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -56,7 +53,7 @@ import org.springframework.web.bind.annotation.RestController;
 @ExtendWith(MockitoExtension.class)
 class CompositionErrorContractTest {
 
-    @Mock PortfolioRepository portfolioRepository;
+    @Mock GetPortfolioVersion portfolioVersion;
     @Mock HoldingReplacementService replacementService;
     @Mock CompositionCatalogValidator catalogValidator;
     @Mock TuplePreparer preparer;
@@ -67,7 +64,7 @@ class CompositionErrorContractTest {
 
     @BeforeEach
     void setUp() {
-        handler = new GlobalExceptionHandler(portfolioRepository);
+        handler = new GlobalExceptionHandler(portfolioVersion);
         replaceInvoked = new AtomicBoolean(false);
         mockMvc =
                 MockMvcBuilders.standaloneSetup(
@@ -184,7 +181,7 @@ class CompositionErrorContractTest {
         assertThat(replaceInvoked.get()).isFalse();
         verify(replacementService, never())
                 .replace(anyString(), anyLong(), anyList(), any(TuplePreparer.class));
-        verify(portfolioRepository, never()).findByUserId(anyString());
+        verify(portfolioVersion, never()).byUserId(anyString());
         verify(catalogValidator, never()).validate(anyList(), anyList());
         verify(preparer, never()).materialise(anyList(), anyList());
     }
@@ -308,9 +305,7 @@ class CompositionErrorContractTest {
     @Test
     void uniquenessRaceConflictReReadsCurrentVersionByUserId() {
         String userId = "user-race";
-        Portfolio winner = new Portfolio(userId);
-        ReflectionTestUtils.setField(winner, "version", 3L);
-        when(portfolioRepository.findByUserId(userId)).thenReturn(List.of(winner));
+        when(portfolioVersion.byUserId(userId)).thenReturn(3L);
 
         ResponseEntity<ContractError> response =
                 handler.handlePortfolioVersionConflict(
@@ -324,7 +319,7 @@ class CompositionErrorContractTest {
         assertThat(replaceInvoked.get()).isFalse();
         verify(replacementService, never())
                 .replace(anyString(), anyLong(), anyList(), any(TuplePreparer.class));
-        verify(portfolioRepository, never()).findByUserId(anyString());
+        verify(portfolioVersion, never()).byUserId(anyString());
         verify(catalogValidator, never()).validate(anyList(), anyList());
         verify(preparer, never()).materialise(anyList(), anyList());
     }

@@ -1,5 +1,6 @@
 package com.wealth.portfolio.application.service.demo;
 
+import com.wealth.portfolio.application.port.in.SeedPortfolio;
 import com.wealth.portfolio.application.service.SeedTickerRegistry.SeedTicker;
 import com.wealth.portfolio.application.service.SeedTickerRegistry;
 import com.wealth.portfolio.application.service.composition.GoldenStateTuplePreparer;
@@ -15,7 +16,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * Resets a user's portfolio data to the deterministic "golden state": exactly 1 portfolio
@@ -51,7 +51,7 @@ import java.util.UUID;
  * </ul>
  */
 @Service
-public class PortfolioSeedService {
+public class PortfolioSeedService implements SeedPortfolio {
 
     private static final Logger log = LoggerFactory.getLogger(PortfolioSeedService.class);
 
@@ -75,8 +75,6 @@ public class PortfolioSeedService {
         this.registry = registry;
         this.demoProperties = demoProperties;
     }
-
-    public record SeedResult(UUID portfolioId, int holdingsInserted) {}
 
     /**
      * The complete desired holding tuple for {@code userId}: a pure function of
@@ -121,6 +119,7 @@ public class PortfolioSeedService {
      * the D2 ordering; {@link SeedTickerRegistry#active()} is itself derived from the catalog's
      * active entries, so a separate pre-pass could only repeat what the registry guarantees.
      */
+    @Override
     @Transactional
     public SeedResult seed(String userId, long expectedVersion) {
         GoldenStateTuplePreparer preparer =

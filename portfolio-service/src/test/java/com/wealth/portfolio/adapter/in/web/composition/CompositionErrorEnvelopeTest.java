@@ -1,9 +1,8 @@
 package com.wealth.portfolio.adapter.in.web.composition;
 
+import com.wealth.portfolio.application.port.in.GetPortfolioVersion;
 import com.wealth.catalog.UnsupportedAssetException;
 import com.wealth.portfolio.adapter.in.web.GlobalExceptionHandler;
-import com.wealth.portfolio.adapter.out.persistence.Portfolio;
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
 import com.wealth.portfolio.domain.composition.ContractErrorCode;
 import com.wealth.portfolio.domain.composition.DuplicateTickerException;
 import com.wealth.portfolio.domain.composition.LifecycleNotPermittedException;
@@ -19,7 +18,6 @@ import org.springframework.http.ResponseEntity;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,11 +27,11 @@ import static org.mockito.Mockito.when;
 class CompositionErrorEnvelopeTest {
 
     @Mock
-    PortfolioRepository portfolioRepository;
+    GetPortfolioVersion portfolioVersion;
 
     @Test
     void versionConflictMapsTo409WithCurrentVersion() {
-        GlobalExceptionHandler handler = new GlobalExceptionHandler(portfolioRepository);
+        GlobalExceptionHandler handler = new GlobalExceptionHandler(portfolioVersion);
 
         ResponseEntity<ContractError> response =
                 handler.handlePortfolioVersionConflict(new PortfolioVersionConflictException(7L));
@@ -50,10 +48,8 @@ class CompositionErrorEnvelopeTest {
     @Test
     void uniquenessRaceConflictReReadsCurrentVersionByUserId() {
         String userId = "user-race";
-        Portfolio winner = new Portfolio(userId);
-        setField(winner, "version", 3L);
-        when(portfolioRepository.findByUserId(userId)).thenReturn(List.of(winner));
-        GlobalExceptionHandler handler = new GlobalExceptionHandler(portfolioRepository);
+        when(portfolioVersion.byUserId(userId)).thenReturn(3L);
+        GlobalExceptionHandler handler = new GlobalExceptionHandler(portfolioVersion);
 
         ResponseEntity<ContractError> response =
                 handler.handlePortfolioVersionConflict(
@@ -67,10 +63,8 @@ class CompositionErrorEnvelopeTest {
     @Test
     void failedCasConflictReReadsCurrentVersionByPortfolioId() {
         UUID portfolioId = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
-        Portfolio current = new Portfolio("user-cas");
-        setField(current, "version", 11L);
-        when(portfolioRepository.findById(portfolioId)).thenReturn(Optional.of(current));
-        GlobalExceptionHandler handler = new GlobalExceptionHandler(portfolioRepository);
+        when(portfolioVersion.byPortfolioId(portfolioId)).thenReturn(11L);
+        GlobalExceptionHandler handler = new GlobalExceptionHandler(portfolioVersion);
 
         ResponseEntity<ContractError> response =
                 handler.handlePortfolioVersionConflict(
@@ -82,7 +76,7 @@ class CompositionErrorEnvelopeTest {
 
     @Test
     void quantityOutOfDomainMapsTo400WithTickers() {
-        GlobalExceptionHandler handler = new GlobalExceptionHandler(portfolioRepository);
+        GlobalExceptionHandler handler = new GlobalExceptionHandler(portfolioVersion);
         ResponseEntity<ContractError> response =
                 handler.handleQuantityOutOfDomain(
                         new QuantityOutOfDomainException(List.of("AAPL", "MSFT")));
@@ -98,7 +92,7 @@ class CompositionErrorEnvelopeTest {
 
     @Test
     void duplicateTickerMapsTo400WithTickers() {
-        GlobalExceptionHandler handler = new GlobalExceptionHandler(portfolioRepository);
+        GlobalExceptionHandler handler = new GlobalExceptionHandler(portfolioVersion);
         ResponseEntity<ContractError> response =
                 handler.handleDuplicateTicker(new DuplicateTickerException(List.of("AAPL")));
 
@@ -109,7 +103,7 @@ class CompositionErrorEnvelopeTest {
 
     @Test
     void pluralUnsupportedAssetsMapsTo422WithTickerAndOrderedTickers() {
-        GlobalExceptionHandler handler = new GlobalExceptionHandler(portfolioRepository);
+        GlobalExceptionHandler handler = new GlobalExceptionHandler(portfolioVersion);
         ResponseEntity<ContractError> response =
                 handler.handleUnsupportedAssets(
                         new UnsupportedAssetsException(List.of("FOO", "BAR"), "cat-v1"));
@@ -127,7 +121,7 @@ class CompositionErrorEnvelopeTest {
 
     @Test
     void lifecycleNotPermittedMapsTo422WithTickerAndTickers() {
-        GlobalExceptionHandler handler = new GlobalExceptionHandler(portfolioRepository);
+        GlobalExceptionHandler handler = new GlobalExceptionHandler(portfolioVersion);
         ResponseEntity<ContractError> response =
                 handler.handleLifecycleNotPermitted(
                         new LifecycleNotPermittedException(List.of("TATAMOTORS.NS"), "cat-v1"));
@@ -145,7 +139,7 @@ class CompositionErrorEnvelopeTest {
 
     @Test
     void singularSpecAUnsupportedAssetBodyPreservedByteForByte() {
-        GlobalExceptionHandler handler = new GlobalExceptionHandler(portfolioRepository);
+        GlobalExceptionHandler handler = new GlobalExceptionHandler(portfolioVersion);
         UnsupportedAssetException ex = new UnsupportedAssetException("FAKE", "c3dcb95e4e09212a");
 
         ResponseEntity<Map<String, Object>> response = handler.handleUnsupportedAsset(ex);
@@ -156,15 +150,5 @@ class CompositionErrorEnvelopeTest {
                 .containsEntry("error", "unsupported_asset")
                 .containsEntry("ticker", "FAKE")
                 .containsEntry("catalogVersion", "c3dcb95e4e09212a");
-    }
-
-    private static void setField(Object target, String name, Object value) {
-        try {
-            var field = target.getClass().getDeclaredField(name);
-            field.setAccessible(true);
-            field.set(target, value);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
     }
 }

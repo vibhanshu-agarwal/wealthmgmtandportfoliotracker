@@ -1,14 +1,14 @@
 package com.wealth.portfolio.application.service.composition;
 
+import java.util.Optional;
+import com.wealth.portfolio.application.port.out.PriceProjectionStore.Quote;
+import com.wealth.portfolio.application.port.out.PriceProjectionStore;
 import com.wealth.portfolio.domain.composition.DesiredHoldingState;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.List;
-import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,23 +20,20 @@ public class AddTimeCostBasisCapturer {
 
     private static final Logger log = LoggerFactory.getLogger(AddTimeCostBasisCapturer.class);
 
-    private final JdbcTemplate jdbcTemplate;
+    private final PriceProjectionStore prices;
     private final Clock clock;
 
-    public AddTimeCostBasisCapturer(JdbcTemplate jdbcTemplate, Clock clock) {
-        this.jdbcTemplate = jdbcTemplate;
+    public AddTimeCostBasisCapturer(PriceProjectionStore prices, Clock clock) {
+        this.prices = prices;
         this.clock = clock;
     }
 
     public DesiredHoldingState captureNew(String ticker, BigDecimal quantity) {
         try {
-            List<Map<String, Object>> rows =
-                    jdbcTemplate.queryForList(
-                            "SELECT current_price, quote_currency FROM market_prices WHERE ticker = ?",
-                            ticker);
-            if (!rows.isEmpty()) {
-                BigDecimal price = (BigDecimal) rows.getFirst().get("current_price");
-                String quoteCurrency = (String) rows.getFirst().get("quote_currency");
+            Optional<Quote> quote = prices.findQuote(ticker);
+            if (quote.isPresent()) {
+                BigDecimal price = quote.get().price();
+                String quoteCurrency = quote.get().currency();
                 if (price != null && price.compareTo(BigDecimal.ZERO) > 0) {
                     Instant asOf = clock.instant();
                     return new DesiredHoldingState(

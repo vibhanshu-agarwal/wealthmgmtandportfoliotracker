@@ -1,13 +1,14 @@
 package com.wealth.portfolio.application.service.composition;
 
+import java.util.Optional;
+import com.wealth.portfolio.domain.composition.StoredPortfolio;
+import com.wealth.portfolio.domain.composition.RawIntent;
+import com.wealth.portfolio.application.port.out.PortfolioStore;
 import com.wealth.catalog.SupportedCatalog;
 import com.wealth.portfolio.TestContainerImages;
-import com.wealth.portfolio.adapter.in.web.PortfolioResponse;
-import com.wealth.portfolio.adapter.in.web.composition.CompositionHoldingsRequest;
 import com.wealth.portfolio.adapter.out.persistence.AssetHolding;
 import com.wealth.portfolio.adapter.out.persistence.Portfolio;
 import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
-import com.wealth.portfolio.application.service.PortfolioService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -62,7 +63,7 @@ class CompositionWriteServiceIT {
         registry.add("spring.kafka.listener.auto-startup", () -> "false");
     }
 
-    @MockitoSpyBean PortfolioService portfolioService;
+    @MockitoSpyBean PortfolioStore portfolioStore;
 
     @Autowired CompositionWriteService writeService;
     @Autowired PortfolioRepository portfolioRepository;
@@ -85,7 +86,7 @@ class CompositionWriteServiceIT {
 
     @AfterEach
     void restoreProjection() {
-        doCallRealMethod().when(portfolioService).toPortfolioResponse(any(Portfolio.class));
+        doCallRealMethod().when(portfolioStore).findById(any());
     }
 
     @Test
@@ -111,27 +112,24 @@ class CompositionWriteServiceIT {
 
         doAnswer(
                         invocation -> {
-                            PortfolioResponse real =
-                                    (PortfolioResponse) invocation.callRealMethod();
-                            return new PortfolioResponse(
-                                    real.id(),
-                                    real.userId(),
-                                    real.createdAt(),
-                                    real.updatedAt(),
-                                    real.version() + 1L,
-                                    real.holdings());
+                            Optional<?> found = (Optional<?>) invocation.callRealMethod();
+                            StoredPortfolio real = (StoredPortfolio) found.orElseThrow();
+                            return Optional.of(
+                                    new StoredPortfolio(
+                                            real.id(),
+                                            real.userId(),
+                                            real.createdAt(),
+                                            real.updatedAt(),
+                                            real.version() + 1L,
+                                            real.holdings()));
                         })
-                .when(portfolioService)
-                .toPortfolioResponse(any(Portfolio.class));
+                .when(portfolioStore)
+                .findById(any());
 
-        CompositionHoldingsRequest request =
-                new CompositionHoldingsRequest(
-                        0L,
-                        List.of(
-                                new CompositionHoldingsRequest.HoldingIntent(
-                                        activeTicker, new BigDecimal("9.00000000"))));
+        List<RawIntent> intents =
+                List.of(new RawIntent(activeTicker, new BigDecimal("9.00000000")));
 
-        assertThatThrownBy(() -> writeService.replace(userId, request))
+        assertThatThrownBy(() -> writeService.replace(userId, 0L, intents))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("disagrees");
 

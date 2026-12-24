@@ -1,10 +1,10 @@
 package com.wealth.portfolio;
 
+import com.wealth.portfolio.application.port.out.ValuationStore;
+import com.wealth.portfolio.application.port.out.PortfolioStore;
 import com.wealth.market.events.PriceUpdatedEvent;
 import com.wealth.portfolio.adapter.in.messaging.MalformedEventException;
 import com.wealth.portfolio.adapter.in.messaging.PriceUpdatedEventListener;
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
-import com.wealth.portfolio.adapter.out.persistence.UserRepository;
 import com.wealth.portfolio.application.FxProperties;
 import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto.HoldingAnalyticsDto;
 import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto;
@@ -18,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -40,8 +41,6 @@ import net.jqwik.api.constraints.AlphaChars;
 import net.jqwik.api.constraints.BigRange;
 import net.jqwik.api.constraints.NotBlank;
 import net.jqwik.api.constraints.StringLength;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
 import org.springframework.kafka.support.serializer.JacksonJsonDeserializer;
 
 /**
@@ -136,15 +135,14 @@ class PriceUpdatedEventPreservationPropertyTest {
     }
 
     private PortfolioAnalyticsService analyticsServiceWithNoReference(String ticker, BigDecimal currentPrice) {
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-        UserRepository userRepository = mock(UserRepository.class);
-        PortfolioRepository portfolioRepository = mock(PortfolioRepository.class);
+        ValuationStore valuationStore = mock(ValuationStore.class);
+        PortfolioStore portfolioStore = mock(PortfolioStore.class);
         FxProperties fxProperties = mock(FxProperties.class);
         SeedTickerRegistry seedTickerRegistry = mock(SeedTickerRegistry.class);
 
         when(fxProperties.baseCurrency()).thenReturn("USD");
-        when(userRepository.existsById(UUID.fromString(USER_ID))).thenReturn(true);
-        when(portfolioRepository.existsByUserId(USER_ID)).thenReturn(true);
+        when(portfolioStore.userExists(UUID.fromString(USER_ID))).thenReturn(true);
+        when(portfolioStore.existsByUserId(USER_ID)).thenReturn(true);
         when(seedTickerRegistry.find(anyString())).thenReturn(Optional.empty());
 
         AnalyticsQueryRow row =
@@ -162,13 +160,12 @@ class PriceUpdatedEventPreservationPropertyTest {
                         null,
                         null);
 
-        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(), any()))
+        when(valuationStore.analyticsRows(anyString(), anyInt()))
                 .thenReturn(List.of(row));
 
         return new PortfolioAnalyticsService(
-                jdbcTemplate,
-                userRepository,
-                portfolioRepository,
+                valuationStore,
+                portfolioStore,
                 mock(FxRateProvider.class),
                 fxProperties,
                 seedTickerRegistry,

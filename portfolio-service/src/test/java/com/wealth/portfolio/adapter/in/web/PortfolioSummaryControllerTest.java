@@ -1,7 +1,8 @@
 package com.wealth.portfolio.adapter.in.web;
 
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
-import com.wealth.portfolio.application.service.PortfolioService;
+import com.wealth.portfolio.application.port.in.PortfolioSummary;
+import com.wealth.portfolio.application.port.in.GetPortfolioSummary;
+import com.wealth.portfolio.application.port.in.GetPortfolioVersion;
 
 import com.wealth.portfolio.domain.FreshnessState;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,23 +30,30 @@ class PortfolioSummaryControllerTest {
     private static final String USER_ID = "00000000-0000-0000-0000-000000000001";
 
     @Mock
-    PortfolioService portfolioService;
+    GetPortfolioSummary portfolioSummary;
 
     MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new PortfolioSummaryController(portfolioService))
-                .setControllerAdvice(new GlobalExceptionHandler(mock(PortfolioRepository.class)))
+                .standaloneSetup(new PortfolioSummaryController(portfolioSummary))
+                .setControllerAdvice(new GlobalExceptionHandler(mock(GetPortfolioVersion.class)))
                 .build();
     }
 
     // 19.2: GET /api/portfolio/summary with X-User-Id header → 200 with summary DTO
     @Test
     void getSummaryWithValidHeaderReturns200() throws Exception {
-        var summary = new PortfolioSummaryDto(USER_ID, 1, 3, BigDecimal.valueOf(10000), "USD");
-        when(portfolioService.getSummary(USER_ID)).thenReturn(summary);
+        var summary = new PortfolioSummary(
+                USER_ID,
+                1,
+                3,
+                BigDecimal.valueOf(10000),
+                "USD",
+                false,
+                new PortfolioSummary.Freshness(FreshnessState.FRESH, null, 0, 0, 0));
+        when(portfolioSummary.getSummary(USER_ID)).thenReturn(summary);
 
         mockMvc.perform(get("/api/portfolio/summary")
                         .header("X-User-Id", USER_ID))
@@ -62,20 +70,20 @@ class PortfolioSummaryControllerTest {
     @Test
     void unavailableFxExclusion_doesNotChangeFreshnessContract() throws Exception {
         var summary =
-                new PortfolioSummaryDto(
+                new PortfolioSummary(
                         USER_ID,
                         1,
                         2,
                         new BigDecimal("1000.0000"),
                         "USD",
                         true,
-                        new AssetPriceFreshnessDto(
+                        new PortfolioSummary.Freshness(
                                 FreshnessState.FRESH,
                                 Instant.parse("2026-08-18T08:00:00Z"),
                                 0,
                                 0,
                                 0));
-        when(portfolioService.getSummary(USER_ID)).thenReturn(summary);
+        when(portfolioSummary.getSummary(USER_ID)).thenReturn(summary);
 
         mockMvc.perform(get("/api/portfolio/summary").header("X-User-Id", USER_ID))
                 .andExpect(status().isOk())

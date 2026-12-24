@@ -1,5 +1,6 @@
 package com.wealth.portfolio.application.service.demo;
 
+import com.wealth.portfolio.application.port.in.SeedPortfolio.SeedResult;
 import com.wealth.portfolio.TestContainerImages;
 import com.wealth.portfolio.adapter.out.persistence.AssetHolding;
 import com.wealth.portfolio.adapter.out.persistence.AssetHoldingRepository;
@@ -8,7 +9,6 @@ import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
 import com.wealth.portfolio.application.service.PortfolioService;
 import com.wealth.portfolio.application.service.SeedTickerRegistry.SeedTicker;
 import com.wealth.portfolio.application.service.SeedTickerRegistry;
-import com.wealth.portfolio.application.service.demo.PortfolioSeedService.SeedResult;
 import com.wealth.portfolio.domain.DeterministicPriceCalculator;
 import com.wealth.portfolio.domain.composition.PortfolioVersionConflictException;
 

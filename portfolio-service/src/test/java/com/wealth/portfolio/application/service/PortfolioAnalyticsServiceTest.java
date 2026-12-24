@@ -1,7 +1,7 @@
 package com.wealth.portfolio.application.service;
 
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
-import com.wealth.portfolio.adapter.out.persistence.UserRepository;
+import com.wealth.portfolio.application.port.out.ValuationStore;
+import com.wealth.portfolio.application.port.out.PortfolioStore;
 import com.wealth.portfolio.application.FxProperties;
 import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto.HoldingAnalyticsDto;
 import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto.PerformanceCoverageDto;
@@ -30,8 +30,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
 
 /**
  * Unit tests for {@link PortfolioAnalyticsService}.
@@ -46,9 +44,8 @@ import org.springframework.jdbc.core.RowMapper;
  */
 class PortfolioAnalyticsServiceTest {
 
-    private JdbcTemplate jdbcTemplate;
-    private UserRepository userRepository;
-    private PortfolioRepository portfolioRepository;
+    private ValuationStore valuationStore;
+    private PortfolioStore portfolioStore;
     private FxRateProvider fxRateProvider;
     private FxProperties fxProperties;
     private SeedTickerRegistry seedTickerRegistry;
@@ -59,22 +56,20 @@ class PortfolioAnalyticsServiceTest {
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate = mock(JdbcTemplate.class);
-        userRepository = mock(UserRepository.class);
+        valuationStore = mock(ValuationStore.class);
         fxRateProvider = mock(FxRateProvider.class);
         fxProperties = mock(FxProperties.class);
         seedTickerRegistry = mock(SeedTickerRegistry.class);
-        PortfolioRepository pr = mock(PortfolioRepository.class);
-        this.portfolioRepository = pr;
+        portfolioStore = mock(PortfolioStore.class);
 
         when(fxProperties.baseCurrency()).thenReturn(BASE_CURRENCY);
-        when(userRepository.existsById(UUID.fromString(USER_ID))).thenReturn(true);
-        when(portfolioRepository.existsByUserId(USER_ID)).thenReturn(true);
+        when(portfolioStore.userExists(UUID.fromString(USER_ID))).thenReturn(true);
+        when(portfolioStore.existsByUserId(USER_ID)).thenReturn(true);
         // Default: any ticker not explicitly stubbed → empty → OTHER
         when(seedTickerRegistry.find(anyString())).thenReturn(Optional.empty());
 
         service = new PortfolioAnalyticsService(
-                jdbcTemplate, userRepository, portfolioRepository,
+                valuationStore, portfolioStore,
                 fxRateProvider, fxProperties, seedTickerRegistry,
                 com.wealth.portfolio.application.AssetPriceFreshnessProperties.defaults());
     }
@@ -143,8 +138,8 @@ class PortfolioAnalyticsServiceTest {
 
     @Test
     void userNotFound_throwsUserNotFoundException() {
-        when(portfolioRepository.existsByUserId(USER_ID)).thenReturn(false);
-        when(userRepository.existsById(UUID.fromString(USER_ID))).thenReturn(false);
+        when(portfolioStore.existsByUserId(USER_ID)).thenReturn(false);
+        when(portfolioStore.userExists(UUID.fromString(USER_ID))).thenReturn(false);
 
         assertThatThrownBy(() -> service.getAnalytics(USER_ID))
                 .isInstanceOf(UserNotFoundException.class);
@@ -1011,9 +1006,8 @@ class PortfolioAnalyticsServiceTest {
 
     // ── Test helpers ─────────────────────────────────────────────────────────
 
-    @SuppressWarnings("unchecked")
     private void stubQuery(List<AnalyticsQueryRow> rows) {
-        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(), any())).thenReturn(rows);
+        when(valuationStore.analyticsRows(anyString(), anyInt())).thenReturn(rows);
     }
 
     /**

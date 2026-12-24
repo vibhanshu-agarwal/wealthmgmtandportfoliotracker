@@ -1,9 +1,9 @@
 package com.wealth.portfolio;
 
+import com.wealth.portfolio.application.port.in.GetPortfolios;
+import com.wealth.portfolio.application.port.in.GetPortfolioVersion;
 import com.wealth.portfolio.adapter.in.web.GlobalExceptionHandler;
 import com.wealth.portfolio.adapter.in.web.PortfolioController;
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
-import com.wealth.portfolio.application.service.PortfolioService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,15 +28,15 @@ class LegacyWriterRetirementTest {
     private static final UUID PORTFOLIO_ID = UUID.fromString("00000000-0000-0000-0000-000000000099");
 
     @Mock
-    PortfolioService portfolioService;
+    GetPortfolios portfolios;
 
     MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new PortfolioController(portfolioService))
-                .setControllerAdvice(new GlobalExceptionHandler(mock(PortfolioRepository.class)))
+                .standaloneSetup(new PortfolioController(portfolios))
+                .setControllerAdvice(new GlobalExceptionHandler(mock(GetPortfolioVersion.class)))
                 .build();
     }
 

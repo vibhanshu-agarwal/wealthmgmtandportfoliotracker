@@ -1,5 +1,9 @@
-package com.wealth.portfolio.application.service.demo;
+package com.wealth.portfolio.config;
 
+import com.wealth.portfolio.application.service.demo.PortfolioSeedService;
+import com.wealth.portfolio.application.service.demo.DemoProperties;
+import com.wealth.portfolio.application.service.demo.DemoPortfolioInitializer;
+import com.wealth.portfolio.adapter.out.persistence.PostgresDemoSeedLock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
@@ -19,7 +23,6 @@ import com.wealth.portfolio.adapter.out.persistence.Portfolio;
 import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
 import com.wealth.portfolio.adapter.out.persistence.diagnostics.SpecA912StartupTransactionDiagnostics;
 import jakarta.persistence.EntityManager;
-import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.time.Instant;
@@ -47,7 +50,7 @@ import org.springframework.transaction.support.SimpleTransactionStatus;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-class DemoPortfolioInitializerDiagnosticsTest {
+class DemoPortfolioStartupRunnerTest {
 
     private static final Instant ANCHOR = Instant.parse("2019-06-15T12:30:00Z");
 
@@ -58,6 +61,7 @@ class DemoPortfolioInitializerDiagnosticsTest {
     @Mock private PortfolioRepository portfolioRepository;
     @Mock private AssetHoldingRepository assetHoldingRepository;
     @Mock private PortfolioSeedService seedService;
+    @Mock private DemoPortfolioInitializer initializer;
     @Mock private SpecA912StartupTransactionDiagnostics txDiagnostics;
 
     private ListAppender<ILoggingEvent> logAppender;
@@ -76,7 +80,7 @@ class DemoPortfolioInitializerDiagnosticsTest {
                 .when(session)
                 .doWork(any());
 
-        targetLogger = (Logger) LoggerFactory.getLogger(DemoPortfolioInitializer.class);
+        targetLogger = (Logger) LoggerFactory.getLogger(DemoPortfolioStartupRunner.class);
         logAppender = new ListAppender<>();
         logAppender.start();
         targetLogger.addAppender(logAppender);
@@ -88,6 +92,25 @@ class DemoPortfolioInitializerDiagnosticsTest {
     }
 
     @Test
+    void run_whenGateOff_doesNotTouchTheDatabase() {
+        runner(false).run(new DefaultApplicationArguments());
+
+        verify(entityManager, never()).unwrap(any());
+        verify(portfolioRepository, never()).findByUserId(any());
+        verify(assetHoldingRepository, never()).findByPortfolio(any());
+        verify(initializer, never()).converge();
+        verify(seedService, never()).seed(any(), anyLong());
+        verify(seedService, never()).desiredHoldings(any());
+    }
+
+    @Test
+    void run_whenGateOn_converges() {
+        runner(true).run(new DefaultApplicationArguments());
+
+        verify(initializer).converge();
+    }
+
+    @Test
     void run_whenBothFlagsTrue_failClosedBeforeDatabaseWork() {
         try (MockedStatic<SpecA912StartupTransactionDiagnostics> staticDiag =
                 mockStatic(SpecA912StartupTransactionDiagnostics.class)) {
@@ -95,11 +118,12 @@ class DemoPortfolioInitializerDiagnosticsTest {
                     .when(() -> SpecA912StartupTransactionDiagnostics.rejectBothFlags(true))
                     .thenReturn(true);
 
-            DemoPortfolioInitializer initializer = initializer(true);
-            initializer.run(new DefaultApplicationArguments());
+            DemoPortfolioStartupRunner runner = runner(true);
+            runner.run(new DefaultApplicationArguments());
 
             verify(txDiagnostics, never()).captureSpring(anyString(), any());
             verify(entityManager, never()).unwrap(any());
+            verify(initializer, never()).converge();
             verify(seedService, never()).seed(anyString(), anyLong());
         }
     }
@@ -126,9 +150,9 @@ class DemoPortfolioInitializerDiagnosticsTest {
                     .when(() -> SpecA912StartupTransactionDiagnostics.diagnosticsOnly(false))
                     .thenReturn(true);
 
-            DemoPortfolioInitializer initializer =
-                    initializer(false, passthroughTransactionManager(capturedStatus));
-            initializer.run(new DefaultApplicationArguments());
+            DemoPortfolioStartupRunner runner =
+                    runner(false, passthroughTransactionManager(capturedStatus));
+            runner.run(new DefaultApplicationArguments());
 
             verify(txDiagnostics).captureSpring(eq("run-entry"), any());
             verify(txDiagnostics).captureSpring(eq("probe-before-transaction-template"), any());
@@ -156,9 +180,9 @@ class DemoPortfolioInitializerDiagnosticsTest {
         when(portfolioRepository.findByUserId(DemoPortfolioInitializer.DEMO_USER_ID))
                 .thenThrow(new RuntimeException("probe-boom"));
 
-        DemoPortfolioInitializer initializer = initializer(false);
+        DemoPortfolioStartupRunner runner = runner(false);
 
-        assertThatCode(initializer::runRollbackProbe).doesNotThrowAnyException();
+        assertThatCode(runner::runRollbackProbe).doesNotThrowAnyException();
 
         assertThat(logAppender.list)
                 .extracting(ILoggingEvent::getFormattedMessage)
@@ -166,15 +190,16 @@ class DemoPortfolioInitializerDiagnosticsTest {
         verify(seedService, never()).seed(anyString(), anyLong());
     }
 
-    private DemoPortfolioInitializer initializer(boolean seedOnStartup) {
-        return initializer(seedOnStartup, passthroughTransactionManager(new AtomicReference<>()));
+    private DemoPortfolioStartupRunner runner(boolean seedOnStartup) {
+        return runner(seedOnStartup, passthroughTransactionManager(new AtomicReference<>()));
     }
 
-    private DemoPortfolioInitializer initializer(
+    private DemoPortfolioStartupRunner runner(
             boolean seedOnStartup, PlatformTransactionManager transactionManager) {
-        return new DemoPortfolioInitializer(
+        return new DemoPortfolioStartupRunner(
                 new DemoProperties(seedOnStartup, ANCHOR),
-                entityManager,
+                initializer,
+                new PostgresDemoSeedLock(entityManager),
                 portfolioRepository,
                 assetHoldingRepository,
                 seedService,

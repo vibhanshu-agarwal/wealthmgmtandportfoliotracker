@@ -1,6 +1,6 @@
 package com.wealth.portfolio.adapter.in.web;
 
-import com.wealth.portfolio.application.service.PortfolioService;
+import com.wealth.portfolio.application.port.in.GetPortfolios;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,10 +13,10 @@ import static com.wealth.portfolio.domain.PortfolioConstants.X_USER_ID_HEADER;
 @RequestMapping("/api/portfolio")
 public class PortfolioController {
 
-    private final PortfolioService portfolioService;
+    private final GetPortfolios portfolios;
 
-    public PortfolioController(PortfolioService portfolioService) {
-        this.portfolioService = portfolioService;
+    public PortfolioController(GetPortfolios portfolios) {
+        this.portfolios = portfolios;
     }
 
     /**
@@ -35,6 +35,7 @@ public class PortfolioController {
     @GetMapping
     public ResponseEntity<List<PortfolioResponse>> getPortfolios(
             @RequestHeader(X_USER_ID_HEADER) String userId) {
-        return ResponseEntity.ok(portfolioService.getByUserId(userId));
+        return ResponseEntity.ok(
+                portfolios.getByUserId(userId).stream().map(PortfolioResponse::from).toList());
     }
 }

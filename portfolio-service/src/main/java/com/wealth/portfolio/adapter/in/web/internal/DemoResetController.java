@@ -1,7 +1,7 @@
 package com.wealth.portfolio.adapter.in.web.internal;
 
 import com.wealth.portfolio.adapter.in.web.PortfolioResponse;
-import com.wealth.portfolio.application.service.demo.DemoResetService;
+import com.wealth.portfolio.application.port.in.ResetDemoPortfolio;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,15 +17,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/internal/portfolio")
 public class DemoResetController {
 
-    private final DemoResetService demoResetService;
+    private final ResetDemoPortfolio resetDemoPortfolio;
 
-    public DemoResetController(DemoResetService demoResetService) {
-        this.demoResetService = demoResetService;
+    public DemoResetController(ResetDemoPortfolio resetDemoPortfolio) {
+        this.resetDemoPortfolio = resetDemoPortfolio;
     }
 
     @RequestMapping(value = "/demo-reset", method = {RequestMethod.POST, RequestMethod.PUT})
     public ResponseEntity<PortfolioResponse> demoReset(@Valid @RequestBody DemoResetRequest request) {
-        PortfolioResponse response = demoResetService.reset(request.expectedVersion());
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(
+                PortfolioResponse.from(resetDemoPortfolio.reset(request.expectedVersion())));
     }
 }

@@ -1,4 +1,4 @@
-package com.wealth.portfolio.application.service.composition;
+package com.wealth.portfolio.adapter.out.persistence;
 
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -22,8 +22,8 @@ class NamedConstraintTranslationTest {
                 new DataIntegrityViolationException("integrity", hibernate);
 
         assertThat(
-                        HoldingReplacementService.isNamedConstraint(
-                                wrapped, HoldingReplacementService.UQ_PORTFOLIOS_USER_ID))
+                        JpaPortfolioStore.isNamedConstraint(
+                                wrapped, JpaPortfolioStore.UQ_PORTFOLIOS_USER_ID))
                 .isTrue();
     }
 
@@ -39,8 +39,8 @@ class NamedConstraintTranslationTest {
                 new DataIntegrityViolationException("integrity", psql);
 
         assertThat(
-                        HoldingReplacementService.isNamedConstraint(
-                                wrapped, HoldingReplacementService.UQ_PORTFOLIOS_USER_ID))
+                        JpaPortfolioStore.isNamedConstraint(
+                                wrapped, JpaPortfolioStore.UQ_PORTFOLIOS_USER_ID))
                 .isTrue();
     }
 
@@ -59,8 +59,8 @@ class NamedConstraintTranslationTest {
                 new DataIntegrityViolationException("integrity", psql);
 
         assertThat(
-                        HoldingReplacementService.isNamedConstraint(
-                                wrapped, HoldingReplacementService.UQ_PORTFOLIOS_USER_ID))
+                        JpaPortfolioStore.isNamedConstraint(
+                                wrapped, JpaPortfolioStore.UQ_PORTFOLIOS_USER_ID))
                 .isFalse();
     }
 
@@ -74,8 +74,8 @@ class NamedConstraintTranslationTest {
                 new DataIntegrityViolationException("integrity", psql);
 
         assertThat(
-                        HoldingReplacementService.isNamedConstraint(
-                                wrapped, HoldingReplacementService.UQ_PORTFOLIOS_USER_ID))
+                        JpaPortfolioStore.isNamedConstraint(
+                                wrapped, JpaPortfolioStore.UQ_PORTFOLIOS_USER_ID))
                 .isFalse();
     }
 
@@ -91,13 +91,13 @@ class NamedConstraintTranslationTest {
                 new DataIntegrityViolationException("integrity", psql);
 
         assertThat(
-                        HoldingReplacementService.isNamedConstraint(
+                        JpaPortfolioStore.isNamedConstraint(
                                 wrapped,
-                                HoldingReplacementService.CHK_ASSET_HOLDINGS_QUANTITY_POSITIVE))
+                                JpaPortfolioStore.CHK_ASSET_HOLDINGS_QUANTITY_POSITIVE))
                 .isTrue();
         assertThat(
-                        HoldingReplacementService.isNamedConstraint(
-                                wrapped, HoldingReplacementService.UQ_PORTFOLIOS_USER_ID))
+                        JpaPortfolioStore.isNamedConstraint(
+                                wrapped, JpaPortfolioStore.UQ_PORTFOLIOS_USER_ID))
                 .isFalse();
     }
 
@@ -107,18 +107,18 @@ class NamedConstraintTranslationTest {
                 new ConstraintViolationException(
                         "check violation",
                         null,
-                        HoldingReplacementService.CHK_ASSET_HOLDINGS_QUANTITY_POSITIVE);
+                        JpaPortfolioStore.CHK_ASSET_HOLDINGS_QUANTITY_POSITIVE);
         DataIntegrityViolationException wrapped =
                 new DataIntegrityViolationException("integrity", hibernate);
 
         assertThat(
-                        HoldingReplacementService.isNamedConstraint(
-                                wrapped, HoldingReplacementService.UQ_PORTFOLIOS_USER_ID))
+                        JpaPortfolioStore.isNamedConstraint(
+                                wrapped, JpaPortfolioStore.UQ_PORTFOLIOS_USER_ID))
                 .isFalse();
         assertThat(
-                        HoldingReplacementService.isNamedConstraint(
+                        JpaPortfolioStore.isNamedConstraint(
                                 wrapped,
-                                HoldingReplacementService.CHK_ASSET_HOLDINGS_QUANTITY_POSITIVE))
+                                JpaPortfolioStore.CHK_ASSET_HOLDINGS_QUANTITY_POSITIVE))
                 .isTrue();
     }
 
@@ -135,9 +135,9 @@ class NamedConstraintTranslationTest {
                 new DataIntegrityViolationException("integrity", psql);
 
         assertThat(
-                        HoldingReplacementService.isNamedConstraint(
+                        JpaPortfolioStore.isNamedConstraint(
                                 wrapped,
-                                HoldingReplacementService.CHK_ASSET_HOLDINGS_QUANTITY_POSITIVE))
+                                JpaPortfolioStore.CHK_ASSET_HOLDINGS_QUANTITY_POSITIVE))
                 .isFalse();
     }
 }
