@@ -52,6 +52,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = {
                 "spring.kafka.bootstrap-servers=localhost:0",
+                "spring.kafka.admin.auto-create=false",
                 "spring.kafka.listener.auto-startup=false",
                 "spring.ai.model.chat=none",
                 "spring.ai.openai.base-url=https://placeholder.openai.azure.com/",

@@ -114,6 +114,20 @@ db.outbox_events.find({ status: "PARKED" }, { key: 1, error: 1, createdAt: 1 })
 db.outbox_events.updateOne({ _id: ObjectId("<id>"), status: "PARKED" }, { $set: { status: "PENDING" }, $unset: { error: "" } })
 ```
 
+### Dead letters of insight-service
+
+An event that `insight-service` cannot process goes to the topic `market-prices.insight.DLT`, and the service
+logs an error with `[INSIGHT-DLQ]`. No program reads this topic. The headers name the original topic, partition
+and offset, and the error. Reading it needs approval like any other access to the live Kafka:
+
+```bash
+kafka-console-consumer --bootstrap-server <host:port> --command-config <client.properties> \
+  --topic market-prices.insight.DLT --from-beginning \
+  --formatter-property print.key=true --formatter-property print.headers=true
+```
+
+There is no replay. The next daily refresh sends a new price for each ticker.
+
 ## 5. Rollback and future candidate reliance
 
 Historical R-A/R-B rollback commands are not today's safe recovery instructions. The

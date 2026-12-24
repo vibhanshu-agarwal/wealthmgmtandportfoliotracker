@@ -5,6 +5,7 @@ import com.wealth.insight.domain.CompactCatalog;
 import com.wealth.insight.domain.Intent;
 import com.wealth.insight.domain.LlmResolution;
 import com.wealth.insight.domain.LlmResolutionException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,7 +42,7 @@ class AzureOpenAiAssetResolutionClientTest {
         ChatClient.Builder builderMock = mock(ChatClient.Builder.class);
         when(builderMock.build()).thenReturn(clientMock);
 
-        adapter = new AzureOpenAiAssetResolutionClient(builderMock);
+        adapter = new AzureOpenAiAssetResolutionClient(builderMock, CircuitBreaker.ofDefaults("test"));
 
         CatalogEntry aapl = new CatalogEntry("AAPL", "Apple", List.of("Apple", "Apple Inc"), "US_EQUITY", "USD");
         CatalogEntry btc  = new CatalogEntry("BTC-USD", "Bitcoin", List.of("Bitcoin", "BTC"), "CRYPTO", "USD");
