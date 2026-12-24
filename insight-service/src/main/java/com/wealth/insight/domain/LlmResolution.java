@@ -1,7 +1,5 @@
 package com.wealth.insight.domain;
 
-
-
 import java.util.List;
 
 /**

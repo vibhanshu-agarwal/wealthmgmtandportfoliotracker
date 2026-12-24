@@ -66,7 +66,7 @@ class InsightControllerTest {
                 List.of(new BigDecimal("178.50"), new BigDecimal("177.20")),
                 new BigDecimal("0.73"), null);
         when(marketDataService.getTickerSummary("AAPL")).thenReturn(summary);
-        when(aiInsightService.getSentiment(eq("AAPL"), any())).thenReturn("AAPL is Bullish. Prices are rising.");
+        when(aiInsightService.getSentiment(eq("AAPL"), eq(summary))).thenReturn("AAPL is Bullish. Prices are rising.");
 
         mockMvc.perform(get("/api/insights/market-summary/AAPL"))
                 .andExpect(status().isOk())
@@ -212,7 +212,7 @@ class InsightControllerTest {
                 new BigDecimal("175.00"),
                 List.of(new BigDecimal("175.00")), null, null);
         when(marketDataService.getTickerSummary("GOOG")).thenReturn(summary);
-        when(aiInsightService.getSentiment(eq("GOOG"), any()))
+        when(aiInsightService.getSentiment(eq("GOOG"), eq(summary)))
                 .thenThrow(new AdvisorUnavailableException("timeout"));
 
         mockMvc.perform(get("/api/insights/market-summary/GOOG"))
