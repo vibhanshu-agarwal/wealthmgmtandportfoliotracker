@@ -15,12 +15,14 @@ import com.wealth.portfolio.application.port.out.AnalyticsQueryRow;
 import com.wealth.portfolio.application.port.out.FxRateProvider;
 import com.wealth.portfolio.domain.AssetPriceFreshness;
 import com.wealth.portfolio.domain.DisplayAssetClassMapper;
+import com.wealth.portfolio.domain.ExchangeRates;
 import com.wealth.portfolio.domain.FreshnessState;
 import com.wealth.portfolio.domain.FxRateUnavailableException;
 import com.wealth.portfolio.domain.UserNotFoundException;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.slf4j.Logger;
 
 import java.math.BigDecimal;
@@ -74,19 +76,23 @@ public class PortfolioAnalyticsService implements GetPortfolioAnalytics {
     private final FxRateProvider fxRateProvider;
     private final FxProperties fxProperties;
     private final SeedTickerRegistry seedTickerRegistry;
+    private final TransactionTemplate readOnlyTransaction;
 
     public PortfolioAnalyticsService(ValuationStore valuationStore,
                                      PortfolioStore portfolioStore,
                                      FxRateProvider fxRateProvider,
                                      FxProperties fxProperties,
                                      SeedTickerRegistry seedTickerRegistry,
-                                     AssetPriceFreshnessProperties freshnessProperties) {
+                                     AssetPriceFreshnessProperties freshnessProperties,
+                                     PlatformTransactionManager transactionManager) {
         this.freshnessProperties = freshnessProperties;
         this.valuationStore = valuationStore;
         this.portfolioStore = portfolioStore;
         this.fxRateProvider = fxRateProvider;
         this.fxProperties = fxProperties;
         this.seedTickerRegistry = seedTickerRegistry;
+        this.readOnlyTransaction = new TransactionTemplate(transactionManager);
+        this.readOnlyTransaction.setReadOnly(true);
     }
 
     /**
@@ -99,8 +105,13 @@ public class PortfolioAnalyticsService implements GetPortfolioAnalytics {
      */
     @Override
     @Cacheable(value = "portfolio-analytics", key = "#userId")
-    @Transactional(readOnly = true)
     public PortfolioAnalyticsDto getAnalytics(String userId) {
+        // Before the transaction: a slow rate service must not keep a database connection busy.
+        ExchangeRates rates = fxRateProvider.current();
+        return readOnlyTransaction.execute(status -> analytics(userId, rates));
+    }
+
+    private PortfolioAnalyticsDto analytics(String userId, ExchangeRates rates) {
         requireUserExists(userId);
 
         String baseCurrency = fxProperties.baseCurrency();
@@ -121,8 +132,6 @@ public class PortfolioAnalyticsService implements GetPortfolioAnalytics {
         Duration staleAfter = freshnessProperties.threshold();
         Instant now = Instant.now();
 
-        // FX rate cache — at most one call per distinct quoteCurrency per request
-        Map<String, BigDecimal> fxRateCache = new HashMap<>();
         // Track currencies whose rates are unavailable so aggregates can exclude them cleanly
         Set<String> unavailableCurrencies = new HashSet<>();
 
@@ -135,7 +144,7 @@ public class PortfolioAnalyticsService implements GetPortfolioAnalytics {
             // with a cost basis and a false -100% change on any holding with history.
             boolean priceAvailable = row.currentPrice() != null;
             BigDecimal quoteRate = priceAvailable
-                    ? fxRate(row.quoteCurrency(), baseCurrency, fxRateCache, unavailableCurrencies)
+                    ? fxRate(row.quoteCurrency(), baseCurrency, rates, unavailableCurrencies)
                     : null;
 
             // Issue #2 fix: emit null (not ZERO) when price or FX is unavailable.
@@ -158,7 +167,7 @@ public class PortfolioAnalyticsService implements GetPortfolioAnalytics {
             if (avgCostBasis != null && currentValueBase != null) {
                 BigDecimal costBasisRate = fxRate(
                         costBasisCurrency != null ? costBasisCurrency : row.quoteCurrency(),
-                        baseCurrency, fxRateCache, unavailableCurrencies);
+                        baseCurrency, rates, unavailableCurrencies);
                 if (costBasisRate != null) {
                     BigDecimal totalCostBase = row.quantity().multiply(avgCostBasis).multiply(costBasisRate)
                             .setScale(4, RoundingMode.HALF_UP);
@@ -285,7 +294,7 @@ public class PortfolioAnalyticsService implements GetPortfolioAnalytics {
                 .filter(h -> h.avgCostBasis() != null)
                 .map(h -> {
                     String cbCurrency = h.costBasisCurrency() != null ? h.costBasisCurrency() : h.quoteCurrency();
-                    BigDecimal rate = fxRate(cbCurrency, baseCurrency, fxRateCache, unavailableCurrencies);
+                    BigDecimal rate = fxRate(cbCurrency, baseCurrency, rates, unavailableCurrencies);
                     if (rate == null) return BigDecimal.ZERO;
                     return h.quantity().multiply(h.avgCostBasis()).multiply(rate)
                             .setScale(4, RoundingMode.HALF_UP);
@@ -327,7 +336,7 @@ public class PortfolioAnalyticsService implements GetPortfolioAnalytics {
 
         // ── Performance series with coverage metadata (Task 5.3) ──────────
         PerformanceSeriesResult seriesResult = buildPerformanceSeries(
-                historyRows, holdingRows, totalValue, baseCurrency, fxRateCache, unavailableCurrencies);
+                historyRows, holdingRows, totalValue, baseCurrency, rates, unavailableCurrencies);
 
         return new PortfolioAnalyticsDto(
                 totalValue,
@@ -450,7 +459,7 @@ public class PortfolioAnalyticsService implements GetPortfolioAnalytics {
             List<AnalyticsQueryRow> holdingRows,
             BigDecimal totalValue,
             String baseCurrency,
-            Map<String, BigDecimal> fxRateCache,
+            ExchangeRates rates,
             Set<String> unavailableCurrencies) {
 
         int totalHoldings = holdingRows.size();
@@ -495,7 +504,7 @@ public class PortfolioAnalyticsService implements GetPortfolioAnalytics {
             for (AnalyticsQueryRow histRow : byDate.get(date)) {
                 AnalyticsQueryRow holding = holdingByTicker.get(histRow.assetTicker());
                 if (holding != null && histRow.historyPrice() != null) {
-                    BigDecimal rate = fxRate(histRow.quoteCurrency(), baseCurrency, fxRateCache, unavailableCurrencies);
+                    BigDecimal rate = fxRate(histRow.quoteCurrency(), baseCurrency, rates, unavailableCurrencies);
                     if (rate == null) continue;
                     dateValue = dateValue.add(
                             holding.quantity()
@@ -583,19 +592,15 @@ public class PortfolioAnalyticsService implements GetPortfolioAnalytics {
                 .orElse(DisplayAssetClassMapper.OTHER);
     }
 
-    // ── Helper: FX rate with per-request cache ───────────────────────────────
+    // ── Helper: FX rate ──────────────────────────────────────────────────────
 
     /**
-     * Returns the FX rate for the given currency pair, using a per-request cache.
-     * Returns {@code null} if the rate is unavailable and records the currency in
-     * {@code unavailableCurrencies} so callers can filter consistently.
-     *
-     * <p>Uses explicit put rather than computeIfAbsent because HashMap.computeIfAbsent
-     * does not store null values — repeated calls for the same unavailable currency
-     * would otherwise re-invoke the provider and re-log the warning on every access.
+     * Returns the FX rate for the given currency pair, or {@code null} if it is unavailable. The
+     * currency is then recorded in {@code unavailableCurrencies}, so that callers can filter
+     * consistently and the warning is logged once per request.
      */
     private BigDecimal fxRate(String quoteCurrency, String baseCurrency,
-                              Map<String, BigDecimal> cache,
+                              ExchangeRates rates,
                               Set<String> unavailableCurrencies) {
         if (quoteCurrency == null || quoteCurrency.equals(baseCurrency)) {
             return BigDecimal.ONE;
@@ -603,13 +608,8 @@ public class PortfolioAnalyticsService implements GetPortfolioAnalytics {
         if (unavailableCurrencies.contains(quoteCurrency)) {
             return null;
         }
-        if (cache.containsKey(quoteCurrency)) {
-            return cache.get(quoteCurrency);
-        }
         try {
-            BigDecimal rate = fxRateProvider.getRate(quoteCurrency, baseCurrency);
-            cache.put(quoteCurrency, rate);
-            return rate;
+            return rates.rate(quoteCurrency, baseCurrency);
         } catch (FxRateUnavailableException e) {
             log.warn("FX rate unavailable for {} → {} — affected holdings excluded from aggregates",
                     quoteCurrency, baseCurrency);

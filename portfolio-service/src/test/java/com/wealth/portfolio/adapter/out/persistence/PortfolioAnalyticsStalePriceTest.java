@@ -7,11 +7,12 @@ import com.wealth.portfolio.application.FxProperties;
 import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto.HoldingAnalyticsDto;
 import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto;
 import com.wealth.portfolio.application.port.out.AnalyticsQueryRow;
-import com.wealth.portfolio.application.port.out.FxRateProvider;
 import com.wealth.portfolio.application.service.PortfolioAnalyticsService;
 import com.wealth.portfolio.application.service.SeedTickerRegistry;
+import com.wealth.portfolio.domain.ExchangeRates;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -51,8 +52,8 @@ class PortfolioAnalyticsStalePriceTest {
         when(portfolioStore.userExists(UUID.fromString(USER_ID))).thenReturn(true);
         when(portfolioStore.existsByUserId(USER_ID)).thenReturn(true);
         when(registry.find(anyString())).thenReturn(Optional.empty());
-        service = new PortfolioAnalyticsService(valuationStore, portfolioStore, mock(FxRateProvider.class),
-                fx, registry, AssetPriceFreshnessProperties.defaults());
+        service = new PortfolioAnalyticsService(valuationStore, portfolioStore, () -> ExchangeRates.NONE,
+                fx, registry, AssetPriceFreshnessProperties.defaults(), mock(PlatformTransactionManager.class));
     }
 
     @Test

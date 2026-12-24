@@ -12,6 +12,7 @@ import com.wealth.portfolio.application.FxProperties;
 import com.wealth.portfolio.application.port.out.FxRateProvider;
 import com.wealth.portfolio.application.port.out.HoldingValuationRow;
 import com.wealth.portfolio.domain.AssetPriceFreshness;
+import com.wealth.portfolio.domain.ExchangeRates;
 import com.wealth.portfolio.domain.FreshnessState;
 import com.wealth.portfolio.domain.FxRateUnavailableException;
 import com.wealth.portfolio.domain.UserNotFoundException;
@@ -25,7 +26,9 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 
 @Service
@@ -39,18 +42,22 @@ public class PortfolioService
   private final FxRateProvider fxRateProvider;
   private final FxProperties fxProperties;
   private final AssetPriceFreshnessProperties freshnessProperties;
+  private final TransactionTemplate readOnlyTransaction;
 
   public PortfolioService(
       PortfolioStore portfolioStore,
       ValuationStore valuationStore,
       FxRateProvider fxRateProvider,
       FxProperties fxProperties,
-      AssetPriceFreshnessProperties freshnessProperties) {
+      AssetPriceFreshnessProperties freshnessProperties,
+      PlatformTransactionManager transactionManager) {
     this.portfolioStore = portfolioStore;
     this.valuationStore = valuationStore;
     this.fxRateProvider = fxRateProvider;
     this.fxProperties = fxProperties;
     this.freshnessProperties = freshnessProperties;
+    this.readOnlyTransaction = new TransactionTemplate(transactionManager);
+    this.readOnlyTransaction.setReadOnly(true);
   }
 
   // Task 1.3 verified: @Transactional(readOnly = true) keeps the JPA session open while the
@@ -73,8 +80,13 @@ public class PortfolioService
   }
 
   @Override
-  @Transactional(readOnly = true)
   public PortfolioSummary getSummary(String userId) {
+    // Before the transaction: a slow rate service must not keep a database connection busy.
+    ExchangeRates rates = fxRateProvider.current();
+    return readOnlyTransaction.execute(status -> summary(userId, rates));
+  }
+
+  private PortfolioSummary summary(String userId, ExchangeRates rates) {
     requireUserExists(userId);
 
     String baseCurrency = fxProperties.baseCurrency();
@@ -116,17 +128,13 @@ public class PortfolioService
       }
 
       BigDecimal rate;
-      if (baseCurrency.equals(row.quoteCurrency())) {
-        rate = BigDecimal.ONE;
-      } else {
-        try {
-          rate = fxRateProvider.getRate(row.quoteCurrency(), baseCurrency);
-        } catch (FxRateUnavailableException e) {
-          log.debug("FX rate unavailable for {} → {} — holding {} excluded from total",
-              row.quoteCurrency(), baseCurrency, row.assetTicker());
-          partialValuation = true;
-          continue;
-        }
+      try {
+        rate = rates.rate(row.quoteCurrency(), baseCurrency);
+      } catch (FxRateUnavailableException e) {
+        log.debug("FX rate unavailable for {} → {} — holding {} excluded from total",
+            row.quoteCurrency(), baseCurrency, row.assetTicker());
+        partialValuation = true;
+        continue;
       }
 
       BigDecimal holdingValue =

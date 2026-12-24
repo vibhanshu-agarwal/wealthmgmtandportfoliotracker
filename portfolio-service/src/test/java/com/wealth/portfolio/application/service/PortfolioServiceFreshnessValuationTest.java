@@ -5,15 +5,15 @@ import com.wealth.portfolio.application.port.out.PortfolioStore;
 import com.wealth.portfolio.application.port.in.PortfolioSummary;
 import com.wealth.portfolio.application.AssetPriceFreshnessProperties;
 import com.wealth.portfolio.application.FxProperties;
-import com.wealth.portfolio.application.port.out.FxRateProvider;
 import com.wealth.portfolio.application.port.out.HoldingValuationRow;
+import com.wealth.portfolio.domain.ExchangeRates;
 import com.wealth.portfolio.domain.FreshnessState;
-import com.wealth.portfolio.domain.FxRateUnavailableException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -22,6 +22,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
@@ -36,7 +37,6 @@ class PortfolioServiceFreshnessValuationTest {
     // real time passes, silently flipping "fresh" fixtures to STALE independent of any code change.
     private static final Instant NOWISH = Instant.now();
 
-    @Mock FxRateProvider fxRateProvider;
     @Mock PortfolioStore portfolioStore;
     @Mock ValuationStore valuationStore;
 
@@ -48,9 +48,10 @@ class PortfolioServiceFreshnessValuationTest {
                 new PortfolioService(
                         portfolioStore,
                         valuationStore,
-                        fxRateProvider,
+                        () -> ExchangeRates.NONE,
                         new FxProperties("USD", null, null, null),
-                        AssetPriceFreshnessProperties.defaults());
+                        AssetPriceFreshnessProperties.defaults(),
+                        mock(PlatformTransactionManager.class));
         when(portfolioStore.userExists(UUID.fromString(USER_ID))).thenReturn(true);
         when(portfolioStore.findByUserId(USER_ID)).thenReturn(List.of());
     }
@@ -154,8 +155,6 @@ class PortfolioServiceFreshnessValuationTest {
                                         "XYZ",
                                         true,
                                         observedAt)));
-        when(fxRateProvider.getRate("XYZ", "USD"))
-                .thenThrow(new FxRateUnavailableException("XYZ", "USD", null));
 
         PortfolioSummary summary = service.getSummary(USER_ID);
 

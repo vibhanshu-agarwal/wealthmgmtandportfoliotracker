@@ -94,14 +94,6 @@ class AzureCacheConfigTest {
                 .isNotNull();
     }
 
-    @Test
-    void azureProfile_fxRatesCacheExists() {
-        Cache cache = cacheManager.getCache("fx-rates");
-        assertThat(cache)
-                .as("fx-rates cache must be available for EcbFxRateProvider on azure profile")
-                .isNotNull();
-    }
-
     // ── Task 7.2: eviction reflects updated data ──────────────────────────────
 
     @Test

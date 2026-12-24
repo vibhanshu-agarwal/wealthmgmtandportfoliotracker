@@ -10,22 +10,14 @@
 
 fx:
   azure:
-    # Open Exchange Rates — free-tier FX endpoint used on Azure.
+    # Free exchange rates (no API key), used on Azure.
     # Mirrors the fx.aws.rates-url in application-aws.yml; both point to the
     # same public endpoint. The key namespace is cloud-scoped (fx.azure.*)
     # so the two overlays can diverge independently if needed.
     rates-url: https://open.er-api.com/v6/latest/USD
-    # Daily refresh at 06:00 UTC. ACA long-lived containers make scheduled
-    # refresh reliable, unlike Lambda where the instance may not be warm at
-    # cron time. Matches the schedule in application-aws.yml.
-    refresh-cron: "0 0 6 * * *"
-  # Profile-neutral cron key consumed by EcbFxRateProvider (@Scheduled).
-  # Both application-aws.yml and application-azure.yml set this to the same value
-  # so the bean does not need to know which cloud profile is active.
-  refresh-cron: "0 0 6 * * *"
 
 spring:
   cache:
-    # CacheConfig provides an explicit-expiry Caffeine CacheManager (portfolio-analytics + fx-rates).
+    # CacheConfig provides an explicit-expiry Caffeine CacheManager (portfolio-analytics).
     # Disable Boot auto-config so the CacheConfig bean is authoritative (see AzureCacheConfigTest).
     type: none
