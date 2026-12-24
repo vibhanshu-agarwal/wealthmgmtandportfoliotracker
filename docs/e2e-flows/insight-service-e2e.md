@@ -64,7 +64,8 @@ Observation identity is the ticker plus millisecond-truncated `observedAt`, not 
 A new timestamp at the same price is distinct. Kafka may deliver an event twice or late, so
 [record-price.lua](../../insight-service/src/main/resources/redis/record-price.lua) writes all keys in
 one step: a repeated event changes nothing, and a late one fills the window without replacing a newer
-price. An undated event counts only while the ticker has no dated observation.
+price. An undated event counts only while the ticker has no dated observation. An event dated in the
+future by mistake stays the newest until that time has passed.
 
 Trend requires at least two distinct observations and usable prices. It is first-to-last change
 over the stored window (at most 10 prices), **not a 24-hour return**. Legacy-only history has no

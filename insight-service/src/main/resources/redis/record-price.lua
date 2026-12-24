@@ -1,4 +1,4 @@
--- Records one price event. Redis runs a script as a whole, so a reader never sees half of it.
+-- Records one price event. Redis runs a script as a whole, so the keys never hold half of an event.
 -- Kafka may deliver an event twice or late: a repeat changes nothing, a late one only fills the window.
 -- Returns 1 when the event was used, 0 when it was ignored.
 local latest, observations, prices, history, tracked = unpack(KEYS)
