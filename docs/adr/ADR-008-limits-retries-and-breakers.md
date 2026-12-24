@@ -33,7 +33,7 @@ The Yahoo retry and both breakers use [Resilience4j](https://resilience4j.readme
 
 **Which errors are retried or counted?** For Yahoo and OpenAI, only those that can pass: no connection, no answer in time, too many requests (429) and server errors (5xx). A "bad request" would fail again in the same way, and it says nothing about the health of the service. The exchange-rate breaker counts every failed fetch. It always sends the same request, so any failure means that there are no rates.
 
-**Why do the two breakers have different rules?** OpenAI is called for every question, so a share of the recent calls says something. An instance needs new exchange rates about once an hour, so ten calls would take most of a day. Three failures in a row are the faster signal.
+**Why do the two breakers have different rules?** Several questions can reach OpenAI within a minute, and a single failure is normal, so the share of failed calls is what counts. Exchange rates are fetched about once an hour while the service works. In a window of ten calls, successes from hours ago would hide a new outage. Three failures in a row show it sooner.
 
 **Why retry a batch and not the whole refresh?** Yahoo limits how often it is asked. Repeating only what failed keeps the number of requests low.
 
