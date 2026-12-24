@@ -34,7 +34,7 @@ class SlimImageHealthIT {
     @Container
     @SuppressWarnings("resource")
     static final MongoDBContainer mongo =
-            new MongoDBContainer(TestContainerImages.MONGO).withNetwork(NETWORK).withNetworkAliases("mongo");
+            TestContainerImages.mongo().withNetwork(NETWORK).withNetworkAliases("mongo");
 
     @Container
     @SuppressWarnings("resource")

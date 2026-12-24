@@ -1,5 +1,6 @@
 package com.wealth.market.adapter.in.job;
 
+import com.wealth.market.InMemoryPriceEventOutbox;
 import com.wealth.market.adapter.out.kafka.KafkaPriceEventPublisher;
 import com.wealth.market.application.port.out.PriceStore;
 import com.wealth.catalog.CatalogEntry;
@@ -9,6 +10,8 @@ import com.wealth.market.adapter.out.yahoo.ExternalMarketDataProperties;
 import com.wealth.market.adapter.out.yahoo.YahooFinanceExternalMarketDataClient;
 import com.wealth.market.application.port.out.ExternalMarketDataClient;
 import com.wealth.market.application.service.MarketDataRefreshService;
+import com.wealth.market.application.service.PriceEventRelay;
+import com.wealth.market.application.service.PriceWriter;
 import com.wealth.market.domain.AssetPrice;
 import com.wealth.market.events.PriceUpdatedEvent;
 import com.github.tomakehurst.wiremock.WireMockServer;
@@ -72,8 +75,9 @@ class MarketDataRefreshJobWireMockTest {
                                                        ExternalMarketDataClient client,
                                                        SupportedCatalog supportedCatalog,
                                                        KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate) {
-        return new MarketDataRefreshService(priceStore, client, supportedCatalog,
-                new KafkaPriceEventPublisher(kafkaTemplate), meterRegistry);
+        var outbox = new InMemoryPriceEventOutbox();
+        return new MarketDataRefreshService(new PriceWriter(priceStore, outbox), client, supportedCatalog,
+                new PriceEventRelay(outbox, outbox, new KafkaPriceEventPublisher(kafkaTemplate)), meterRegistry);
     }
 
     @Test
@@ -121,7 +125,6 @@ class MarketDataRefreshJobWireMockTest {
 
         ArgumentCaptor<PriceUpdatedEvent> eventCaptor = ArgumentCaptor.forClass(PriceUpdatedEvent.class);
         verify(kafkaTemplate).send(eq("market-prices"), eq("AAPL"), eventCaptor.capture());
-        verify(kafkaTemplate).flush();
         assertThat(eventCaptor.getValue().ticker()).isEqualTo("AAPL");
         assertThat(eventCaptor.getValue().newPrice()).isEqualByComparingTo("150.0");
         assertThat(eventCaptor.getValue().observedAt()).isNotNull();
@@ -218,6 +221,5 @@ class MarketDataRefreshJobWireMockTest {
         verify(priceStore, times(2)).save(any(AssetPrice.class));
         verify(kafkaTemplate).send(eq("market-prices"), eq("AAPL"), any(PriceUpdatedEvent.class));
         verify(kafkaTemplate).send(eq("market-prices"), eq("MSFT"), any(PriceUpdatedEvent.class));
-        verify(kafkaTemplate).flush();
     }
 }

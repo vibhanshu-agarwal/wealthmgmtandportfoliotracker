@@ -42,7 +42,7 @@ third-party runtime dependencies ([build.gradle](../../build.gradle)).
 Keep domain entities/service transactions in their owner; share wire contracts, catalog and
 sanitizing observation utilities through their respective common modules. Provider SDKs belong
 at integration adapters. Spring Kafka is the implemented messaging integration; do not claim
-Spring Cloud Stream, a schema registry, versioned topics or an outbox is shipped without source.
+Spring Cloud Stream, a schema registry or versioned topics is shipped without source.
 
 Pact is HTTP contract coverage, not automatic event-schema compatibility. Changes to shared
 events need producer/consumer fixture and evolution review; this is not permission to change
@@ -54,8 +54,10 @@ topics or replay production data.
   canonical catalog identities, no-op/version behavior and conflict rejection.
 - Treat missing prices, timestamps and FX as unavailable/partial, not silently complete zeroes.
   Stale means older than 50 hours, not exactly 50 hours.
-- Mongo write plus Kafka publish is not one transaction. Preserve the distinction between
-  accepted observation, completed publication and consumer catch-up.
+- A price and its event are written in one MongoDB transaction; the relay publishes the event
+  afterwards, at least once ([ADR-007](../adr/ADR-007-transactional-outbox.md)). Never write a price
+  or an outbox event outside `PriceWriter`. Preserve the distinction between accepted observation,
+  completed publication and consumer catch-up.
 - Portfolio monotonic projection/history guards do not establish insight Redis atomicity,
   universal event-ID dedup or exactly-once delivery.
 - JWT subject injection is not proof of every downstream endpoint's ownership checks.

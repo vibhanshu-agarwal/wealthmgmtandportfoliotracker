@@ -1,5 +1,6 @@
 package com.wealth.market.application.service;
 
+import com.wealth.market.InMemoryPriceEventOutbox;
 import com.wealth.market.adapter.out.kafka.KafkaPriceEventPublisher;
 import com.wealth.market.application.port.out.PriceStore.SeedOutcome;
 import com.wealth.market.application.port.out.PriceStore;
@@ -47,7 +48,9 @@ class MarketDataSeedServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new MarketDataSeedService(priceStore, registry, new KafkaPriceEventPublisher(kafkaTemplate));
+        var outbox = new InMemoryPriceEventOutbox();
+        service = new MarketDataSeedService(new PriceWriter(priceStore, outbox), registry,
+                new PriceEventRelay(outbox, outbox, new KafkaPriceEventPublisher(kafkaTemplate)));
         when(registry.active()).thenReturn(List.of(AAPL));
 
         when(priceStore.seed(any())).thenReturn(new SeedOutcome(0, 0, 0));

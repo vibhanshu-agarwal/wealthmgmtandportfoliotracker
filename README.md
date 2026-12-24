@@ -48,6 +48,7 @@ fallback, currency-pair or model-resolution edge.
 ## 🧱 Enterprise Resilience & Event-Driven Data
 
 - **Background Market Data Ingestion:** Market prices are fetched in the background from delayed external providers (e.g., Yahoo Finance) via a hardened `ExternalMarketDataClient`. When the provider fails (429 rate limits, 5xx outages or network errors), the refresh logs the failure and the platform keeps serving the last stored prices. A **Resilience4j** retry policy is configured but does not run yet.
+- **Transactional Outbox:** `market-data-service` saves each price and its `PriceUpdatedEvent` in one MongoDB transaction, and a relay sends the event to Kafka afterwards. If Kafka is down or the process dies, the event waits and goes out with the next run. [ADR-007](docs/adr/ADR-007-transactional-outbox.md) explains the design.
 - **Kafka-Backed Price Propagation:** Fresh prices are published as `PriceUpdatedEvent` messages on **Kafka**, which in turn hydrate downstream services (like `insight-service`) and their **Redis** caches without coupling user requests to external APIs.
 - **Poison-Message Handling (DLT):** The `portfolio-service` consumer registers `MalformedEventException` as non-retryable and routes poison/malformed records to a dead-letter topic (`market-prices.DLT`) via Spring Kafka's `DefaultErrorHandler` + `DeadLetterPublishingRecoverer`, so a single bad event never stalls the consumer.
 - **Stored-data degradation:** valuation/market-summary reads use internal PostgreSQL projections, MongoDB and Redis rather than fetching Yahoo prices on each user request. Missing/stale prices and partial coverage remain visible. This does not guarantee availability of every dependency; chat can still wait on an LLM and fall back.
@@ -65,7 +66,7 @@ is now a **seven-module Gradle build**: four deployable services and three share
 | ------ | ---- |
 | `api-gateway` | Spring Cloud Gateway (WebFlux) — signup/login, JWT minting/validation, origin verification, rate limiting, read-only enforcement and routing |
 | `portfolio-service` | Portfolio domain (PostgreSQL + Flyway) — holdings, valuations, analytics, FX conversion, Kafka projection of `market-prices`, DLT handling |
-| `market-data-service` | Market ingestion (MongoDB) — pulls from Yahoo Finance, persists snapshots, publishes `PriceUpdatedEvent` to Kafka |
+| `market-data-service` | Market ingestion (MongoDB) — pulls from Yahoo Finance, stores prices, publishes `PriceUpdatedEvent` to Kafka through an outbox |
 | `insight-service` | AI insights (Redis + Azure OpenAI / Bedrock / mock) — chat, market summary, LLM-grounded natural-language asset resolution |
 | `common-dto` | Shared DTOs, event contracts (`PriceUpdatedEvent`), truststore extractor |
 | `common-observability` | Shared trace/observation sanitization and export configuration; not a deployed service |

@@ -70,7 +70,7 @@ class KafkaTemplateTracePropagationIT {
 
     @Container
     @SuppressWarnings("resource")
-    static final MongoDBContainer mongo = new MongoDBContainer(TestContainerImages.MONGO);
+    static final MongoDBContainer mongo = TestContainerImages.mongo();
 
     @Container
     static final ConfluentKafkaContainer kafka =

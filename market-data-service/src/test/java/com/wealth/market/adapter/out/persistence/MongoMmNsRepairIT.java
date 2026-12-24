@@ -44,7 +44,7 @@ class MongoMmNsRepairIT {
     private static final Instant T2 = Instant.parse("2026-06-01T00:00:00Z");
 
     @Container
-    static final MongoDBContainer mongo = new MongoDBContainer(TestContainerImages.MONGO);
+    static final MongoDBContainer mongo = TestContainerImages.mongo();
 
     static MongoClient client;
     static MongoTemplate mongoTemplate;

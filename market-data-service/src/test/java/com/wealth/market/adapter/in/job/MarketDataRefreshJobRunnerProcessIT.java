@@ -39,7 +39,7 @@ import org.testcontainers.mongodb.MongoDBContainer;
 class MarketDataRefreshJobRunnerProcessIT {
 
     @Container
-    static final MongoDBContainer mongo = new MongoDBContainer(TestContainerImages.MONGO);
+    static final MongoDBContainer mongo = TestContainerImages.mongo();
 
     @Container
     static final ConfluentKafkaContainer kafka =
@@ -94,6 +94,21 @@ class MarketDataRefreshJobRunnerProcessIT {
         assertThat(exitCode).isEqualTo(1);
     }
 
+    /** What the outbox is for: a day without Kafka fails the job, and the next run catches up. */
+    @Test
+    void aRunWithoutKafkaIsCaughtUpByTheNextOne() throws Exception {
+        // Shorter limits, only to save time: Spring looks for the broker at startup and before the first send.
+        ForkedRun withoutKafka = runForkedRunner("localhost:1", true, null, false,
+                "-Dspring.kafka.admin.properties.request.timeout.ms=2000",
+                "-Dspring.kafka.admin.properties.default.api.timeout.ms=2000");
+        ForkedRun nextDay = runForkedRunner(kafka.getBootstrapServers(), false, null);
+
+        assertThat(withoutKafka.exitCode()).isEqualTo(1);
+        assertThat(withoutKafka.output()).contains("Not every price event reached Kafka: waiting=2 parked=0");
+        assertThat(nextDay.exitCode()).isZero();
+        assertThat(nextDay.output()).contains("Price event relay: sent=4 parked=0 waiting=0");
+    }
+
     @Test
     void forkedRunnerExitsZeroWhenRefreshSucceedsAndSpanFlushFails() throws Exception {
         ForkedRun result = runForkedRunner(kafka.getBootstrapServers(), false, null, true);
@@ -125,7 +140,8 @@ class MarketDataRefreshJobRunnerProcessIT {
             String kafkaBootstrapServers,
             boolean injectPublishFailure,
             String valueSerializerOverride,
-            boolean failSpanFlush) throws Exception {
+            boolean failSpanFlush,
+            String... settings) throws Exception {
         String bootJar = System.getProperty("market-data.boot.jar");
         assertThat(bootJar)
                 .as("integrationTest task must set market-data.boot.jar to the bootJar output")
@@ -157,6 +173,7 @@ class MarketDataRefreshJobRunnerProcessIT {
             command.add("-Dspring.kafka.producer.value-serializer=" + valueSerializerOverride);
         }
         command.add("-Dexternal-market-data.base-url=http://127.0.0.1:" + wireMockServer.port());
+        command.addAll(List.of(settings));
         command.add("-jar");
         command.add(bootJar);
 
@@ -184,6 +201,7 @@ class MarketDataRefreshJobRunnerProcessIT {
             timeoutSeconds += 30;
         }
         boolean finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS);
+        process.destroyForcibly();
         outputDrain.join(5_000);
 
         String processOutput = output.toString();

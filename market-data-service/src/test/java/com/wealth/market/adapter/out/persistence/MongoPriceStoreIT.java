@@ -41,7 +41,7 @@ class MongoPriceStoreIT {
 
     @Container
     @SuppressWarnings("resource")
-    static final MongoDBContainer mongo = new MongoDBContainer(TestContainerImages.MONGO);
+    static final MongoDBContainer mongo = TestContainerImages.mongo();
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {

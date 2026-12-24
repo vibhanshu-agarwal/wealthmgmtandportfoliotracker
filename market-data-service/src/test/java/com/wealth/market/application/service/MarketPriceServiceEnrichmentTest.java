@@ -1,16 +1,13 @@
 package com.wealth.market.application.service;
 
-import com.wealth.market.adapter.out.kafka.KafkaPriceEventPublisher;
+import com.wealth.market.InMemoryPriceEventOutbox;
 import com.wealth.market.application.port.out.PriceStore;
 import com.wealth.market.domain.AssetPrice;
 import com.wealth.market.events.PriceUpdatedEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.springframework.kafka.core.KafkaTemplate;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,17 +26,14 @@ import static org.mockito.Mockito.*;
  */
 class MarketPriceServiceEnrichmentTest {
 
+    private final InMemoryPriceEventOutbox outbox = new InMemoryPriceEventOutbox();
     private PriceStore priceStore;
-    @SuppressWarnings("unchecked")
-    private KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate;
     private MarketPriceService service;
 
     @BeforeEach
-    @SuppressWarnings("unchecked")
     void setUp() {
         priceStore = mock(PriceStore.class);
-        kafkaTemplate = mock(KafkaTemplate.class);
-        service = new MarketPriceService(priceStore, new KafkaPriceEventPublisher(kafkaTemplate));
+        service = new MarketPriceService(priceStore, new PriceWriter(priceStore, outbox));
     }
 
     // ── First update: no prior price → reference fields null ─────────────────
@@ -52,9 +46,8 @@ class MarketPriceServiceEnrichmentTest {
 
         service.updatePrice("AAPL", new BigDecimal("195.00"), "USD");
 
-        ArgumentCaptor<PriceUpdatedEvent> cap = ArgumentCaptor.forClass(PriceUpdatedEvent.class);
-        verify(kafkaTemplate).send(eq("market-prices"), eq("AAPL"), cap.capture());
-        PriceUpdatedEvent event = cap.getValue();
+        assertThat(outbox.added()).hasSize(1);
+        PriceUpdatedEvent event = outbox.added().getFirst();
 
         assertThat(event.ticker()).isEqualTo("AAPL");
         assertThat(event.newPrice()).isEqualByComparingTo("195.00");
@@ -75,9 +68,8 @@ class MarketPriceServiceEnrichmentTest {
 
         service.updatePrice("AAPL", new BigDecimal("195.00"), "USD");
 
-        ArgumentCaptor<PriceUpdatedEvent> cap = ArgumentCaptor.forClass(PriceUpdatedEvent.class);
-        verify(kafkaTemplate).send(eq("market-prices"), eq("AAPL"), cap.capture());
-        PriceUpdatedEvent event = cap.getValue();
+        assertThat(outbox.added()).hasSize(1);
+        PriceUpdatedEvent event = outbox.added().getFirst();
 
         assertThat(event.previousReferencePrice()).isEqualByComparingTo("190.00");
         assertThat(event.previousReferenceAt()).isNotNull();
@@ -91,10 +83,9 @@ class MarketPriceServiceEnrichmentTest {
 
         service.updatePrice("RELIANCE.NS", new BigDecimal("2850.00"), "INR");
 
-        ArgumentCaptor<PriceUpdatedEvent> cap = ArgumentCaptor.forClass(PriceUpdatedEvent.class);
-        verify(kafkaTemplate).send(eq("market-prices"), eq("RELIANCE.NS"), cap.capture());
+        assertThat(outbox.added()).hasSize(1);
 
-        assertThat(cap.getValue().quoteCurrency()).isEqualTo("INR");
+        assertThat(outbox.added().getFirst().quoteCurrency()).isEqualTo("INR");
     }
 
     // ── Unchanged price: still publishes a new observation (idempotency by timestamp) ──
@@ -107,9 +98,8 @@ class MarketPriceServiceEnrichmentTest {
 
         service.updatePrice("BTC-USD", new BigDecimal("67000.00"), "USD");
 
-        ArgumentCaptor<PriceUpdatedEvent> cap = ArgumentCaptor.forClass(PriceUpdatedEvent.class);
-        verify(kafkaTemplate).send(eq("market-prices"), eq("BTC-USD"), cap.capture());
-        PriceUpdatedEvent event = cap.getValue();
+        assertThat(outbox.added()).hasSize(1);
+        PriceUpdatedEvent event = outbox.added().getFirst();
 
         // Even with unchanged price, reference is rolled and event is published.
         assertThat(event.previousReferencePrice()).isEqualByComparingTo("67000.00");
@@ -125,10 +115,9 @@ class MarketPriceServiceEnrichmentTest {
         // Legacy call site — no currency.
         service.updatePrice("MSFT", new BigDecimal("415.00"));
 
-        ArgumentCaptor<PriceUpdatedEvent> cap = ArgumentCaptor.forClass(PriceUpdatedEvent.class);
-        verify(kafkaTemplate).send(eq("market-prices"), eq("MSFT"), cap.capture());
+        assertThat(outbox.added()).hasSize(1);
 
-        assertThat(cap.getValue().ticker()).isEqualTo("MSFT");
-        assertThat(cap.getValue().newPrice()).isEqualByComparingTo("415.00");
+        assertThat(outbox.added().getFirst().ticker()).isEqualTo("MSFT");
+        assertThat(outbox.added().getFirst().newPrice()).isEqualByComparingTo("415.00");
     }
 }

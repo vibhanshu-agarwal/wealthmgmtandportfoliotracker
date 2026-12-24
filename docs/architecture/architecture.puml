@@ -49,8 +49,8 @@ Insight ..> Telemetry : observations
 Refresh ..> Telemetry : observations
 
 note bottom of Kafka
-  Persist/publish is not a cross-store transaction or outbox.
-  Consumer projection/cache semantics differ; no exactly-once claim.
+  Prices and events are stored together (outbox, ADR-007).
+  Delivery is at least once; consumer semantics differ.
 end note
 note bottom of Insight
   Bulk summaries use stored facts without model calls.

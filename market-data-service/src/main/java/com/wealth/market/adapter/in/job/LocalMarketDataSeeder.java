@@ -1,6 +1,7 @@
 package com.wealth.market.adapter.in.job;
 
 import com.wealth.market.application.port.in.GetPrices;
+import com.wealth.market.application.port.in.RelayPriceEvents;
 import com.wealth.market.application.port.in.UpdatePrice;
 import com.wealth.market.domain.AssetPrice;
 import tools.jackson.core.StreamReadFeature;
@@ -46,16 +47,19 @@ class LocalMarketDataSeeder implements ApplicationRunner, ResourceLoaderAware {
 
     private final GetPrices getPrices;
     private final UpdatePrice updatePrice;
+    private final RelayPriceEvents relayPriceEvents;
     private final JsonMapper objectMapper;
     private final MarketSeedProperties props;
     private ResourceLoader resourceLoader;
 
     LocalMarketDataSeeder(GetPrices getPrices,
                           UpdatePrice updatePrice,
+                          RelayPriceEvents relayPriceEvents,
                           JsonMapper jsonMapper,
                           MarketSeedProperties props) {
         this.getPrices = getPrices;
         this.updatePrice = updatePrice;
+        this.relayPriceEvents = relayPriceEvents;
         // Ensure BigDecimal precision is preserved for basePrice values
         this.objectMapper = jsonMapper.rebuild()
                 .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
@@ -111,6 +115,7 @@ class LocalMarketDataSeeder implements ApplicationRunner, ResourceLoaderAware {
         if (seeded == 0) {
             log.info("Market data seed skipped: all baseline tickers already present");
         } else {
+            relayPriceEvents.relay();
             log.info("Seeded {} missing market prices into MongoDB", seeded);
         }
     }

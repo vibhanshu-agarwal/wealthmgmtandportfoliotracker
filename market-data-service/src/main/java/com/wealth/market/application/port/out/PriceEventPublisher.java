@@ -1,14 +1,16 @@
 package com.wealth.market.application.port.out;
 
-import com.wealth.market.events.PriceUpdatedEvent;
-
 import java.util.concurrent.CompletableFuture;
+
+import com.wealth.market.events.PriceUpdatedEvent;
 
 /** Tells the other services about a new price. */
 public interface PriceEventPublisher {
 
-    /** Throws at once if the client rejects the send. The future fails if the broker rejects it later. */
+    /**
+     * Never throws. The future completes when Kafka has confirmed the event. It fails with an
+     * {@link EventRejectedException} if sending again is pointless, and with any other exception if Kafka
+     * could not be reached.
+     */
     CompletableFuture<?> publish(PriceUpdatedEvent event);
-
-    void flush();
 }

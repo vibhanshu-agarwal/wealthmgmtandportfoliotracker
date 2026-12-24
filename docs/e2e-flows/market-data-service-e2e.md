@@ -71,17 +71,20 @@ and Kafka through
 [KafkaPriceEventPublisher](../../market-data-service/src/main/java/com/wealth/market/adapter/out/kafka/KafkaPriceEventPublisher.java).
 The one exception is the manually started repair job, which works on MongoDB directly.
 
-[MarketPriceService](../../market-data-service/src/main/java/com/wealth/market/application/service/MarketPriceService.java)
-rolls the prior observation into reference fields, saves MongoDB, then sends
+Every price goes through
+[PriceWriter](../../market-data-service/src/main/java/com/wealth/market/application/service/PriceWriter.java):
+the refresh, the internal seeding and `MarketPriceService`. It rolls the prior observation into the
+reference fields and saves the price together with
 `PriceUpdatedEvent(ticker, newPrice, quoteCurrency, observedAt, previousReferencePrice,
-previousReferenceAt)` to Kafka topic `market-prices`, keyed by ticker.
+previousReferenceAt)` in **one MongoDB transaction**. The event waits in the collection `outbox_events`.
+A new observation can have the same price as the previous one and still gets an event.
 
-The scheduled refresh has its own write loop in `MarketDataRefreshService`, not a call through
-`MarketPriceService`. Both paths persist before publishing. MongoDB and Kafka are **not one
-atomic transaction**; this is not an outbox or an exactly-once end-to-end delivery guarantee.
-A new observation can have the same price as the previous one and is still published.
-The manual HTTP path does not await its Kafka send future; a later send failure is not reflected
-in an already returned 200. The scheduled refresh has different completion semantics below.
+[PriceEventRelay](../../market-data-service/src/main/java/com/wealth/market/application/service/PriceEventRelay.java)
+sends the waiting events to Kafka topic `market-prices`, keyed by ticker and in their order, and marks
+them as sent once Kafka has confirmed them. It runs at the end of each refresh, after seeding, and once
+a minute in the web app. An outage leaves the events waiting for the next run. Delivery is
+**at least once**, so a consumer can receive an event twice.
+[ADR-007](../adr/ADR-007-transactional-outbox.md) explains the design.
 
 Consumers maintain separate views:
 
@@ -109,9 +112,9 @@ therefore a successful Job exit does not prove prices updated. A missing ticker 
 fetch is skipped, preserving its prior value/time. Per-ticker persistence failures are logged/
 counted and can also leave incomplete coverage.
 
-After Mongo writes, the refresh flushes and waits for all collected Kafka send futures. A send
-failure (or flush failure) propagates to the Job runner, which exits 1; the completed Mongo writes
-are **not rolled back**. Azure's Job sets `replica_retry_limit=0` (no Job-level retry), distinct from
+After the Mongo writes, the refresh relays all waiting events, including those of earlier runs and
+also when Yahoo failed. If an event is still waiting or was parked, the Job runner exits 1; the stored
+prices stay, and the next run sends the rest. Azure's Job sets `replica_retry_limit=0` (no Job-level retry), distinct from
 provider/producer internal retries. Always distinguish Job completion from price coverage and
 downstream convergence.
 
@@ -168,13 +171,12 @@ none of them; use the separately reviewed [operations guidance](../runbooks/CURR
 flowchart LR
     B[Browser] --> G[Gateway]
     G --> Q[Price controller: stored-data GET]
-    Q --> M[(MongoDB market_prices)]
+    Q --> M[(MongoDB market_prices, outbox_events)]
     J[Azure daily Job] --> F[Refresh: active catalog and provider symbols]
     Y[Yahoo provider] --> F
-    F --> M
-    F --> K[Kafka market-prices]
-    W[Manual/local/internal write paths] --> M
-    W --> K
+    F -->|price and event| M
+    W[Local/internal write paths] -->|price and event| M
+    M -->|outbox relay| K[Kafka market-prices]
     K --> P[Portfolio PostgreSQL projection]
     K --> I[Insight Redis projection]
 ```

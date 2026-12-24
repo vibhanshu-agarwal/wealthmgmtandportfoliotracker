@@ -4,7 +4,6 @@ import com.wealth.portfolio.domain.composition.StoredPortfolio;
 import com.wealth.portfolio.domain.composition.StoredHolding;
 import com.wealth.portfolio.application.port.out.PortfolioStore;
 import com.wealth.portfolio.application.port.in.ReplaceHoldings;
-import com.wealth.portfolio.adapter.out.persistence.Portfolio;
 import com.wealth.portfolio.domain.composition.CompositionResult;
 import com.wealth.portfolio.domain.composition.DesiredHoldingState;
 import com.wealth.portfolio.domain.composition.QuantityDomain;

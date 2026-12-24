@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.SimpleMongoClientDatabaseFactory;
-import org.testcontainers.mongodb.MongoDBContainer;
 
 /** Prices saved before the package changes carry an old class name in _class and must still load. */
 @Tag("integration")
@@ -19,7 +18,7 @@ class AssetPriceLegacyClassNameIT {
 
     @Test
     void readsPricesSavedUnderTheOldClassNames() {
-        try (var mongo = new MongoDBContainer(TestContainerImages.MONGO)) {
+        try (var mongo = TestContainerImages.mongo()) {
             mongo.start();
             try (var client = MongoClients.create(mongo.getConnectionString())) {
                 var template = new MongoTemplate(new SimpleMongoClientDatabaseFactory(client, "legacy"));
