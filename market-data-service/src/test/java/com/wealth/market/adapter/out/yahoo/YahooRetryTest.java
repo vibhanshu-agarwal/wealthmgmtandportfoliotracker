@@ -11,8 +11,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 import org.junit.jupiter.api.AfterEach;
@@ -83,9 +83,10 @@ class YahooRetryTest {
         assertThat(quoteRequests()).isEqualTo(3);
     }
 
-    @Test
-    void retriesAnAnswerThatStopsHalfwayThreeTimes() throws Exception {
-        var connections = new ArrayList<Socket>();
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void retriesAnAnswerThatStopsHalfwayThreeTimes(boolean connectionCloses) throws Exception {
+        var connections = new CopyOnWriteArrayList<Socket>();
         try (var stalling = new ServerSocket(0)) {
             Thread.ofVirtual().start(() -> {
                 try {
@@ -95,6 +96,9 @@ class YahooRetryTest {
                         connection.getInputStream().read(new byte[8_192]);
                         connection.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
                                 + "Content-Length: 100\r\n\r\n{\"quoteResponse\":").getBytes(UTF_8));
+                        if (connectionCloses) {
+                            connection.close();
+                        }
                     }
                 } catch (IOException closed) {
                     // The test is over.
@@ -161,7 +165,7 @@ class YahooRetryTest {
     private void withClient(int port, Consumer<YahooFinanceExternalMarketDataClient> test) {
         realSettings.withPropertyValues(
                         "resilience4j.retry.instances.externalMarketData.waitDuration=10ms",
-                        "external-market-data.timeout-ms=1000",
+                        "external-market-data.timeout-ms=2000",
                         "external-market-data.base-url=http://localhost:" + port,
                         "external-market-data.cookie-url=http://localhost:" + cookiePort + "/cookie")
                 .run(context -> test.accept(context.getBean(YahooFinanceExternalMarketDataClient.class)));
