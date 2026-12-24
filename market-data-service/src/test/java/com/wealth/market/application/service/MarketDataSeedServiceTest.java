@@ -1,17 +1,17 @@
 package com.wealth.market.application.service;
 
+import com.wealth.market.adapter.out.kafka.KafkaPriceEventPublisher;
+import com.wealth.market.application.port.out.PriceStore.SeedOutcome;
+import com.wealth.market.application.port.out.PriceStore;
 import com.wealth.market.application.service.SeedTickerRegistry.SeedTicker;
 import com.wealth.market.domain.DeterministicPriceCalculator;
 import com.wealth.market.events.PriceUpdatedEvent;
-import com.mongodb.bulk.BulkWriteResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.mongodb.core.BulkOperations;
-import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 
 import java.math.BigDecimal;
@@ -24,7 +24,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -40,7 +39,7 @@ class MarketDataSeedServiceTest {
     private static final SeedTicker AAPL = new SeedTicker(
             "AAPL", "US_EQUITY", "USD", new BigDecimal("190.00"), "Apple Inc.", null);
 
-    @Mock private MongoTemplate mongoTemplate;
+    @Mock private PriceStore priceStore;
     @Mock private SeedTickerRegistry registry;
     @Mock private KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate;
 
@@ -48,14 +47,10 @@ class MarketDataSeedServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new MarketDataSeedService(mongoTemplate, registry, kafkaTemplate);
+        service = new MarketDataSeedService(priceStore, registry, new KafkaPriceEventPublisher(kafkaTemplate));
         when(registry.active()).thenReturn(List.of(AAPL));
 
-        BulkOperations bulk = mock(BulkOperations.class);
-        when(mongoTemplate.bulkOps(any(BulkOperations.BulkMode.class), anyString())).thenReturn(bulk);
-        BulkWriteResult bulkResult = mock(BulkWriteResult.class);
-        when(bulk.execute()).thenReturn(bulkResult);
-        when(bulkResult.getUpserts()).thenReturn(List.of());
+        when(priceStore.seed(any())).thenReturn(new SeedOutcome(0, 0, 0));
 
         when(kafkaTemplate.send(anyString(), anyString(), any(PriceUpdatedEvent.class)))
                 .thenReturn(CompletableFuture.completedFuture(null));

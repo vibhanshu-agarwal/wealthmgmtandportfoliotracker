@@ -1,6 +1,6 @@
 package com.wealth.market.adapter.in.job;
 
-import com.wealth.market.application.service.MarketDataRefreshService;
+import com.wealth.market.application.port.in.RefreshPrices;
 import org.junit.jupiter.api.Test;
 
 import static org.mockito.Mockito.mock;
@@ -11,12 +11,12 @@ class MarketDataRefreshJobTest {
 
     @Test
     void refreshAllTrackedTickersDelegatesToRefreshService() {
-        MarketDataRefreshService refreshService = mock(MarketDataRefreshService.class);
-        MarketDataRefreshJob job = new MarketDataRefreshJob(refreshService);
+        RefreshPrices refreshPrices = mock(RefreshPrices.class);
+        MarketDataRefreshJob job = new MarketDataRefreshJob(refreshPrices);
 
         job.refreshAllTrackedTickers();
 
-        verify(refreshService).refresh();
-        verifyNoMoreInteractions(refreshService);
+        verify(refreshPrices).refresh();
+        verifyNoMoreInteractions(refreshPrices);
     }
 }

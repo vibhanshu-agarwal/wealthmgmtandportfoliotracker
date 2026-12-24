@@ -1,6 +1,6 @@
 package com.wealth.market.adapter.in.web;
 
-import com.wealth.market.adapter.out.persistence.AssetPriceRepository;
+import com.wealth.market.application.port.in.GetPrices;
 import com.wealth.market.domain.AssetPrice;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -16,7 +16,7 @@ class MarketPriceControllerTest {
 
     @Test
     void health_returnsServiceStatus() {
-        var controller = new MarketPriceController(mock(AssetPriceRepository.class));
+        var controller = new MarketPriceController(mock(GetPrices.class));
 
         var response = controller.health();
 
@@ -39,8 +39,8 @@ class MarketPriceControllerTest {
     @Test
     @SuppressWarnings("unchecked")
     void overLimitRequest_returns400() {
-        AssetPriceRepository repo = mock(AssetPriceRepository.class);
-        var controller = new MarketPriceController(repo);
+        GetPrices getPrices = mock(GetPrices.class);
+        var controller = new MarketPriceController(getPrices);
 
         // Build a comma-separated list of MAX+1 distinct tickers.
         StringBuilder sb = new StringBuilder();
@@ -59,12 +59,12 @@ class MarketPriceControllerTest {
     @Test
     @SuppressWarnings("unchecked")
     void missingTicker_returnedAsUnavailableRow_notOmitted() {
-        AssetPriceRepository repo = mock(AssetPriceRepository.class);
+        GetPrices getPrices = mock(GetPrices.class);
         AssetPrice aapl = new AssetPrice("AAPL", new BigDecimal("195.00"));
         // MSFT is "requested" but not in the data store.
-        when(repo.findByTickerIn(List.of("AAPL", "MSFT"))).thenReturn(List.of(aapl));
+        when(getPrices.byTickers(List.of("AAPL", "MSFT"))).thenReturn(List.of(aapl));
 
-        var controller = new MarketPriceController(repo);
+        var controller = new MarketPriceController(getPrices);
 
         ResponseEntity<?> response = controller.getPrices("AAPL,MSFT");
 
@@ -86,16 +86,16 @@ class MarketPriceControllerTest {
     @Test
     @SuppressWarnings("unchecked")
     void foundTicker_withReference_hasChangeFields() {
-        AssetPriceRepository repo = mock(AssetPriceRepository.class);
+        GetPrices getPrices = mock(GetPrices.class);
         AssetPrice aapl = new AssetPrice("AAPL", new BigDecimal("195.00"));
         aapl.setQuoteCurrency("USD");
         // Simulate a prior observation rolled to reference.
         aapl.setPreviousReferencePrice(new BigDecimal("190.00"));
         aapl.setPreviousReferenceAt(java.time.Instant.now().minusSeconds(3600));
 
-        when(repo.findByTickerIn(List.of("AAPL"))).thenReturn(List.of(aapl));
+        when(getPrices.byTickers(List.of("AAPL"))).thenReturn(List.of(aapl));
 
-        var controller = new MarketPriceController(repo);
+        var controller = new MarketPriceController(getPrices);
         ResponseEntity<?> response = controller.getPrices("AAPL");
 
         @SuppressWarnings("unchecked")
@@ -112,13 +112,13 @@ class MarketPriceControllerTest {
     @Test
     @SuppressWarnings("unchecked")
     void foundTicker_noReference_changeFieldsAreNull() {
-        AssetPriceRepository repo = mock(AssetPriceRepository.class);
+        GetPrices getPrices = mock(GetPrices.class);
         AssetPrice btc = new AssetPrice("BTC-USD", new BigDecimal("67000.00"));
         btc.setQuoteCurrency("USD");
         // No prior reference (freshly inserted).
-        when(repo.findByTickerIn(List.of("BTC-USD"))).thenReturn(List.of(btc));
+        when(getPrices.byTickers(List.of("BTC-USD"))).thenReturn(List.of(btc));
 
-        var controller = new MarketPriceController(repo);
+        var controller = new MarketPriceController(getPrices);
         ResponseEntity<?> response = controller.getPrices("BTC-USD");
 
         @SuppressWarnings("unchecked")

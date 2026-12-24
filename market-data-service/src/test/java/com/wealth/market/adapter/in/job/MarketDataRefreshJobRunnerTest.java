@@ -1,6 +1,6 @@
 package com.wealth.market.adapter.in.job;
 
-import com.wealth.market.application.service.MarketDataRefreshService;
+import com.wealth.market.application.port.in.RefreshPrices;
 import io.opentelemetry.sdk.common.CompletableResultCode;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
 import org.junit.jupiter.api.AfterEach;
@@ -25,7 +25,7 @@ import static org.mockito.Mockito.when;
 class MarketDataRefreshJobRunnerTest {
 
     private GenericApplicationContext context;
-    private MarketDataRefreshService refreshService;
+    private RefreshPrices refreshPrices;
     private MarketDataRefreshJobRunner runner;
     private AtomicInteger capturedExitCode;
 
@@ -33,8 +33,8 @@ class MarketDataRefreshJobRunnerTest {
     void setUp() {
         context = new GenericApplicationContext();
         context.refresh();
-        refreshService = mock(MarketDataRefreshService.class);
-        runner = new MarketDataRefreshJobRunner(refreshService, context);
+        refreshPrices = mock(RefreshPrices.class);
+        runner = new MarketDataRefreshJobRunner(refreshPrices, context);
         capturedExitCode = new AtomicInteger(-1);
         runner.exitHandler = capturedExitCode::set;
     }
@@ -48,17 +48,17 @@ class MarketDataRefreshJobRunnerTest {
     void exitsZeroWhenRefreshSucceeds() {
         runner.run();
 
-        verify(refreshService).refresh();
+        verify(refreshPrices).refresh();
         assertThat(capturedExitCode.get()).isZero();
     }
 
     @Test
     void exitsOneWhenRefreshFails() {
-        doThrow(new RuntimeException("refresh failed")).when(refreshService).refresh();
+        doThrow(new RuntimeException("refresh failed")).when(refreshPrices).refresh();
 
         runner.run();
 
-        verify(refreshService).refresh();
+        verify(refreshPrices).refresh();
         assertThat(capturedExitCode.get()).isEqualTo(1);
     }
 
@@ -69,8 +69,8 @@ class MarketDataRefreshJobRunnerTest {
 
         runner.run();
 
-        var order = inOrder(refreshService, tracerProvider);
-        order.verify(refreshService).refresh();
+        var order = inOrder(refreshPrices, tracerProvider);
+        order.verify(refreshPrices).refresh();
         order.verify(tracerProvider).forceFlush();
         assertThat(exitAlreadySetAtFlush).isFalse();
         assertThat(capturedExitCode.get()).isZero();
@@ -79,13 +79,13 @@ class MarketDataRefreshJobRunnerTest {
     @Test
     void forceFlushAfterRefreshWhenProviderPresent_exitsOneOnRefreshFailure() {
         SdkTracerProvider tracerProvider = registerSuccessfulTracerProvider();
-        doThrow(new RuntimeException("refresh failed")).when(refreshService).refresh();
+        doThrow(new RuntimeException("refresh failed")).when(refreshPrices).refresh();
         AtomicBoolean exitAlreadySetAtFlush = recordWhetherExitAlreadySetOnFlush(tracerProvider);
 
         runner.run();
 
-        var order = inOrder(refreshService, tracerProvider);
-        order.verify(refreshService).refresh();
+        var order = inOrder(refreshPrices, tracerProvider);
+        order.verify(refreshPrices).refresh();
         order.verify(tracerProvider).forceFlush();
         assertThat(exitAlreadySetAtFlush).isFalse();
         assertThat(capturedExitCode.get()).isEqualTo(1);
@@ -105,7 +105,7 @@ class MarketDataRefreshJobRunnerTest {
 
     @Test
     void forceFlushThrowDoesNotChangeExitCodeOnRefreshFailure() {
-        doThrow(new RuntimeException("refresh failed")).when(refreshService).refresh();
+        doThrow(new RuntimeException("refresh failed")).when(refreshPrices).refresh();
         SdkTracerProvider tracerProvider = mock(SdkTracerProvider.class);
         when(tracerProvider.forceFlush()).thenThrow(new RuntimeException("flush failed"));
         registerTracerProvider(tracerProvider);
@@ -129,7 +129,7 @@ class MarketDataRefreshJobRunnerTest {
 
     @Test
     void forceFlushTimeoutDoesNotChangeExitCodeOnRefreshFailure() {
-        doThrow(new RuntimeException("refresh failed")).when(refreshService).refresh();
+        doThrow(new RuntimeException("refresh failed")).when(refreshPrices).refresh();
         TimingOutFlush flush = registerTimingOutTracerProvider();
 
         assertThatCode(() -> runner.run()).doesNotThrowAnyException();

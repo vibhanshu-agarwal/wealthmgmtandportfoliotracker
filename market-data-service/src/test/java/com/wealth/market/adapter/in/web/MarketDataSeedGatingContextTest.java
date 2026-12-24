@@ -1,5 +1,6 @@
 package com.wealth.market.adapter.in.web;
 
+import com.wealth.market.config.MarketDataSeedConfiguration;
 import com.wealth.market.application.service.MarketDataSeedService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -13,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class MarketDataSeedGatingContextTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(MarketDataSeedController.class, MarketDataSeedService.class);
+            .withUserConfiguration(MarketDataSeedController.class, MarketDataSeedConfiguration.class);
 
     @Test
     void seedBeansAbsentWhenSeedDisabled() {

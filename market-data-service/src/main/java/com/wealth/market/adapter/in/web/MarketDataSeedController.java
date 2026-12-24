@@ -1,7 +1,7 @@
 package com.wealth.market.adapter.in.web;
 
-import com.wealth.market.application.service.MarketDataSeedService.SeedResult;
-import com.wealth.market.application.service.MarketDataSeedService;
+import com.wealth.market.application.port.in.SeedPrices;
+import com.wealth.market.application.port.in.SeedPrices.SeedResult;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,10 +21,10 @@ import java.util.Map;
 @ConditionalOnProperty(prefix = "market-data.seed", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class MarketDataSeedController {
 
-    private final MarketDataSeedService seedService;
+    private final SeedPrices seedPrices;
 
-    public MarketDataSeedController(MarketDataSeedService seedService) {
-        this.seedService = seedService;
+    public MarketDataSeedController(SeedPrices seedPrices) {
+        this.seedPrices = seedPrices;
     }
 
     /** Request body for the market-data seed call. */
@@ -36,7 +36,7 @@ public class MarketDataSeedController {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "userId is required"));
         }
-        SeedResult result = seedService.seed(request.userId());
+        SeedResult result = seedPrices.seed(request.userId());
         return ResponseEntity.ok(Map.of("pricesUpserted", result.pricesUpserted()));
     }
 }

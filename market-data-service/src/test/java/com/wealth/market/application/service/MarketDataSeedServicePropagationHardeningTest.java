@@ -1,10 +1,12 @@
 package com.wealth.market.application.service;
 
+import com.wealth.market.adapter.out.kafka.KafkaPriceEventPublisher;
+import com.wealth.market.application.port.out.PriceStore.SeedOutcome;
+import com.wealth.market.application.port.out.PriceStore;
 import com.wealth.catalog.SupportedCatalog;
 import com.wealth.market.application.service.SeedTickerRegistry.SeedTicker;
 import com.wealth.market.domain.DeterministicPriceCalculator;
 import com.wealth.market.events.PriceUpdatedEvent;
-import com.mongodb.bulk.BulkWriteResult;
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
 import net.jqwik.api.Example;
@@ -14,17 +16,12 @@ import net.jqwik.api.Provide;
 import net.jqwik.api.constraints.AlphaChars;
 import net.jqwik.api.constraints.NotBlank;
 import net.jqwik.api.constraints.StringLength;
-import org.springframework.data.mongodb.core.BulkOperations;
-import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 
-import java.lang.reflect.Constructor;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -261,16 +258,12 @@ class MarketDataSeedServicePropagationHardeningTest {
         SeedTickerRegistry registry = mock(SeedTickerRegistry.class);
         when(registry.active()).thenReturn(subset);
 
-        MongoTemplate mongoTemplate = mock(MongoTemplate.class);
-        BulkOperations bulk = mock(BulkOperations.class);
-        when(mongoTemplate.bulkOps(any(BulkOperations.BulkMode.class), anyString())).thenReturn(bulk);
+        PriceStore priceStore = mock(PriceStore.class);
 
         if (bulkThrows) {
-            when(bulk.execute()).thenThrow(new RuntimeException("simulated MongoDB bulk failure"));
+            when(priceStore.seed(any())).thenThrow(new RuntimeException("simulated MongoDB bulk failure"));
         } else {
-            BulkWriteResult result = mock(BulkWriteResult.class);
-            when(bulk.execute()).thenReturn(result);
-            when(result.getUpserts()).thenReturn(List.of());
+            when(priceStore.seed(any())).thenReturn(new SeedOutcome(0, 0, 0));
         }
 
         KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate = mock(KafkaTemplate.class);
@@ -280,34 +273,7 @@ class MarketDataSeedServicePropagationHardeningTest {
                     return CompletableFuture.completedFuture(null);
                 });
 
-        return instantiate(mongoTemplate, registry, kafkaTemplate);
-    }
-
-    private static MarketDataSeedService instantiate(MongoTemplate mongoTemplate,
-                                                     SeedTickerRegistry registry,
-                                                     KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate) {
-        try {
-            Constructor<?> ctor = Arrays.stream(MarketDataSeedService.class.getDeclaredConstructors())
-                    .max(Comparator.comparingInt(Constructor::getParameterCount))
-                    .orElseThrow(() -> new IllegalStateException("MarketDataSeedService has no constructor"));
-            ctor.setAccessible(true);
-            Object[] args = Arrays.stream(ctor.getParameterTypes())
-                    .map(pt -> resolveArg(pt, mongoTemplate, registry, kafkaTemplate))
-                    .toArray();
-            return (MarketDataSeedService) ctor.newInstance(args);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Failed to instantiate MarketDataSeedService", e);
-        }
-    }
-
-    private static Object resolveArg(Class<?> paramType,
-                                     MongoTemplate mongoTemplate,
-                                     SeedTickerRegistry registry,
-                                     KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate) {
-        if (paramType.isAssignableFrom(MongoTemplate.class)) return mongoTemplate;
-        if (paramType.isAssignableFrom(SeedTickerRegistry.class)) return registry;
-        if (paramType.isAssignableFrom(KafkaTemplate.class)) return kafkaTemplate;
-        throw new IllegalStateException("Unexpected constructor parameter: " + paramType);
+        return new MarketDataSeedService(priceStore, registry, new KafkaPriceEventPublisher(kafkaTemplate));
     }
 
     private static List<SeedTicker> loadRegistry() {

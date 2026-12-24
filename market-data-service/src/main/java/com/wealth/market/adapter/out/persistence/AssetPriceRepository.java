@@ -1,10 +1,11 @@
 package com.wealth.market.adapter.out.persistence;
 
-import com.wealth.market.domain.AssetPrice;
 import org.springframework.data.mongodb.repository.MongoRepository;
+
+import java.util.Collection;
 import java.util.List;
 
-public interface AssetPriceRepository extends MongoRepository<AssetPrice, String> {
+interface AssetPriceRepository extends MongoRepository<AssetPriceDocument, String> {
 
-    List<AssetPrice> findByTickerIn(List<String> tickers);
+    List<AssetPriceDocument> findByTickerIn(Collection<String> tickers);
 }

@@ -21,10 +21,8 @@ import static org.mockito.Mockito.when;
  * adapter) without calling AWS — they prove the {@code getSentiment} pipeline,
  * empty-response guard, and exception wrapping all work correctly.
  *
- * <p>Pair with {@link com.wealth.insight.infrastructure.ai.BedrockAiInsightServicePropertyTest}
- * (property-based coverage of {@code buildPrompt}) and the opt-in
- * {@link com.wealth.insight.infrastructure.ai.BedrockLiveSmokeTest} for end-to-end
- * validation against real AWS Bedrock.
+ * <p>Pair with {@link BedrockAiInsightServicePropertyTest}
+ * (property-based coverage of {@code buildPrompt}).
  */
 class BedrockAiInsightServiceTest {
 

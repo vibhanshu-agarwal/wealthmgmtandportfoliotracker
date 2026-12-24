@@ -1,7 +1,7 @@
 package com.wealth.market.adapter.in.job;
 
+import com.wealth.market.application.port.out.PriceStore;
 import com.wealth.market.TestContainerImages;
-import com.wealth.market.adapter.out.persistence.AssetPriceRepository;
 import com.wealth.market.domain.AssetPrice;
 import com.wealth.market.events.PriceUpdatedEvent;
 
@@ -41,7 +41,7 @@ class LocalMarketDataSeederIntegrationTest {
   @SuppressWarnings("unused")
   KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate;
 
-  @Autowired AssetPriceRepository assetPriceRepository;
+  @Autowired PriceStore priceStore;
 
   @Autowired(required = false)
   LocalMarketDataSeeder seeder;
@@ -59,7 +59,7 @@ class LocalMarketDataSeederIntegrationTest {
     assertThat(marketDataRefreshJob).as("scheduled refresh off under test classpath application.yml")
         .isNull();
 
-    var tickers = assetPriceRepository.findAll().stream().map(AssetPrice::getTicker).toList();
+    var tickers = priceStore.findAll().stream().map(AssetPrice::getTicker).toList();
 
     assertThat(tickers).containsExactlyInAnyOrder("AAPL", "TSLA", "BTC", "MSFT", "NVDA", "ETH");
   }
@@ -69,12 +69,12 @@ class LocalMarketDataSeederIntegrationTest {
   // -------------------------------------------------------------------------
   @Test
   void seeder_isIdempotent() {
-    long countBefore = assetPriceRepository.count();
+    long countBefore = priceStore.findAll().size();
 
     // Run the seeder a second time manually
     seeder.run(null);
 
-    long countAfter = assetPriceRepository.count();
+    long countAfter = priceStore.findAll().size();
     assertThat(countAfter).isEqualTo(countBefore);
   }
 }

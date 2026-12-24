@@ -1,6 +1,6 @@
 package com.wealth.market.adapter.in.web;
 
-import com.wealth.market.application.service.MarketDataSeedService;
+import com.wealth.market.application.port.in.SeedPrices;
 
 import com.wealth.catalog.UnsupportedAssetException;
 import org.junit.jupiter.api.Test;
@@ -20,15 +20,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ExtendWith(MockitoExtension.class)
 class MarketDataSeedControllerUnsupportedAssetTest {
 
-    @Mock private MarketDataSeedService seedService;
+    @Mock private SeedPrices seedPrices;
 
     @Test
     void seedUnsupportedAssetReturns422Contract() throws Exception {
-        when(seedService.seed(anyString()))
+        when(seedPrices.seed(anyString()))
                 .thenThrow(new UnsupportedAssetException("FAKE", "c3dcb95e4e09212a"));
 
         MockMvc mockMvc = MockMvcBuilders
-                .standaloneSetup(new MarketDataSeedController(seedService))
+                .standaloneSetup(new MarketDataSeedController(seedPrices))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
 
