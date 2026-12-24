@@ -23,6 +23,11 @@ spring:
       api-key: ${OPENAI_API_KEY:}
       chat:
         api-key: ${OPENAI_API_KEY:}
+        # The gateway gives up after 55 seconds. The limit counts per attempt, and between attempts the
+        # client would wait as long as Retry-After asks, so there is no second attempt.
+        # spring.ai.retry.* has no effect on this client.
+        timeout: 10s
+        max-retries: 0
         options:
           model: ${AZURE_OPENAI_DEPLOYMENT:gpt-4o-mini}
           temperature: 0.2

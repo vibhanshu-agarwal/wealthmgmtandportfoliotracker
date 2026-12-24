@@ -1,27 +1,14 @@
 package com.wealth.portfolio.application.port.out;
 
+import com.wealth.portfolio.domain.ExchangeRates;
 
-import java.math.BigDecimal;
-
-/**
- * Domain port for foreign exchange rate lookup.
- *
- * <p>Implementations must be thread-safe. Rates are directional:
- * {@code getRate("EUR", "USD")} returns how many USD one EUR buys.
- *
- * <p>If {@code fromCurrency.equals(toCurrency)}, implementations MUST return
- * {@link BigDecimal#ONE} without performing any lookup or network call.
- */
+/** Source of exchange rates. Implementations must be thread-safe. */
 public interface FxRateProvider {
 
     /**
-     * Returns the exchange rate to convert 1 unit of {@code fromCurrency}
-     * into {@code toCurrency}.
+     * The rates to use now. Never throws: without rates the set is empty.
      *
-     * @param fromCurrency ISO 4217 currency code (e.g. "EUR")
-     * @param toCurrency   ISO 4217 currency code (e.g. "USD")
-     * @return rate &gt; 0; exactly {@link BigDecimal#ONE} when fromCurrency.equals(toCurrency)
-     * @throws FxRateUnavailableException if the rate cannot be resolved
+     * <p>This may call another service, so call it before a transaction starts and not inside one.
      */
-    BigDecimal getRate(String fromCurrency, String toCurrency);
+    ExchangeRates current();
 }

@@ -88,6 +88,7 @@ crypto (`-USD`), and FX (`=X`); batch quote support; stable auth.
 The client already emits Micrometer counters that make silent failures visible — wire an
 alert on these so we don't rediscover staleness via the UI:
 - `market.data.refresh.outcome{result="provider_error"}` — a refresh fetched nothing.
+- `market.data.refresh.outcome{result="incomplete"}` — a batch failed or a price could not be saved.
 - `market.data.provider.requests{outcome="http_error"|"unauthorized_retry"}` — provider rejecting us.
 - `market.data.provider.session{outcome="error"|"incomplete"}` — handshake failing.
 

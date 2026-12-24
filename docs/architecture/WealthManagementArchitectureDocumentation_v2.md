@@ -32,7 +32,7 @@ code nor LocalStack examples prove current rollback feasibility.
 |---|---|
 | PostgreSQL | Gateway authentication reads/writes user/credential data; portfolio owns portfolio/holding transactions, versions, projected market prices and history; Flyway migrations live with portfolio |
 | MongoDB | Market service/refresh persist shared prices/references; the separate fenced repair runner operates on legacy `MM.NS` documents; user page loads read this data |
-| Kafka | `market-prices` carries keyed `PriceUpdatedEvent` observations to independent consumers; portfolio uses `market-prices.DLT` for rejected/exhausted records |
+| Kafka | `market-prices` carries keyed `PriceUpdatedEvent` observations to independent consumers; rejected and exhausted records go to `market-prices.DLT` (portfolio) or `market-prices.insight.DLT` (insight) |
 | Redis | Gateway limiter and presence state; insight prices/observation window, tracking and AI caches; portfolio cache backend depends on profile |
 
 Gateway and portfolio share PostgreSQL identity tables: this is not strict one-database-per-service
@@ -138,11 +138,10 @@ historical FX returns. Synthetic fallback paths exist and must be distinguished 
 market history. Analytics cache TTL is 30 seconds; immediate post-write cache eviction is not
 established. Sharpe/Sortino analysis is future work.
 
-The non-local FX implementation named `EcbFxRateProvider` actually reads `open.er-api.com`
-USD rates, not an ECB feed. It computes cross rates and may return unavailable conversions;
-it does not assume every currency equals USD. Local uses fixed rates. Azure sets FX cache
-refresh/eviction to 06:00, without an explicit scheduler timezone. This is not proof a daily
-refresh happened while the service was scaled to zero.
+The non-local FX implementation `OpenErApiRateProvider` reads `open.er-api.com` USD rates. Cross
+rates are computed from them; a conversion can be unavailable, and no currency is assumed to equal
+USD. Local uses fixed rates. Each instance keeps the rates in memory, fetches them again on the first
+request after one hour, and uses saved rates for at most 24 hours when a fetch fails.
 
 ## 5. Market refresh and event consistency
 
@@ -152,8 +151,8 @@ Browser requests read stored Mongo prices. The Azure refresh Job invokes the Yah
 active catalog entries at 08:00 UTC; the API's scheduled task is disabled on Azure.
 Provider-symbol mapping is separate from canonical catalog identity. There are 159 ACTIVE
 entries and one DEPRECATED entry at this source cut; that is not guaranteed feed coverage.
-An unrecovered failure in any Yahoo batch discards that fetch's accumulated prices before writes;
-the refresh catches it and can exit normally without an update. If Kafka does not take every event,
+A Yahoo batch is tried up to three times. If it still fails, the other batches are saved and sent anyway.
+If a batch failed, a price could not be saved, nothing was updated or Kafka did not take every event,
 the Job fails (exit 1, no ACA Job retry) after the Mongo writes; the next run sends the waiting
 events. New refresh documents have null quote currency.
 
@@ -172,8 +171,8 @@ transaction, and a relay then sends the event to Kafka
 
 Portfolio projection has timestamp/tuple guards: older observations do not overwrite newer
 ones, equal-time conflicting payloads are rejected, and history identities are deduplicated.
-The DLT/retry handler is a portfolio-consumer control, not proof that every consumer has the
-same failure semantics.
+Both consumers retry and then use their own dead-letter topic. Insight also waits as long as Redis does not
+answer. Nothing reads the insight topic by itself; see the [runbook](../runbooks/CURRENT_OPERATIONS.md#dead-letters-of-insight-service).
 
 Insight identifies an observation by ticker and time and records it in one Redis script: a repeated
 event changes nothing, and a late one never replaces a newer price. Redis loss/restart does not automatically trigger a

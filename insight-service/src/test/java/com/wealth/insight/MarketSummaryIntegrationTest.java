@@ -32,6 +32,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = {
                 "spring.kafka.bootstrap-servers=localhost:0",
+                "spring.kafka.admin.auto-create=false",
                 // Prevent listener containers from auto-starting — avoids any broker
                 // connection attempt while keeping KafkaProperties in the context so
                 // InsightKafkaConfig can build its consumer/listener-container beans.

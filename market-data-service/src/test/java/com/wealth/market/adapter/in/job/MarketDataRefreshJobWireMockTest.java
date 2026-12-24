@@ -2,6 +2,7 @@ package com.wealth.market.adapter.in.job;
 
 import com.wealth.market.InMemoryPriceEventOutbox;
 import com.wealth.market.adapter.out.kafka.KafkaPriceEventPublisher;
+import com.wealth.market.application.port.in.IncompleteRefreshException;
 import com.wealth.market.application.port.out.PriceStore;
 import com.wealth.catalog.CatalogEntry;
 import com.wealth.catalog.LifecycleStatus;
@@ -16,6 +17,8 @@ import com.wealth.market.domain.AssetPrice;
 import com.wealth.market.events.PriceUpdatedEvent;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
+import io.github.resilience4j.retry.RetryConfig;
+import io.github.resilience4j.retry.RetryRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,9 +34,13 @@ import java.util.concurrent.CompletableFuture;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 class MarketDataRefreshJobWireMockTest {
+
+    /** YahooRetryTest covers the retries. */
+    private static final RetryRegistry NO_RETRY = RetryRegistry.of(RetryConfig.custom().maxAttempts(1).build());
 
     private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
@@ -103,7 +110,7 @@ class MarketDataRefreshJobWireMockTest {
         props.setBaseUrl("http://localhost:" + wireMockServer.port());
         props.setCookieUrl("http://localhost:" + wireMockServer.port() + "/cookie");
 
-        ExternalMarketDataClient client = new YahooFinanceExternalMarketDataClient(props, meterRegistry);
+        ExternalMarketDataClient client = new YahooFinanceExternalMarketDataClient(props, NO_RETRY, meterRegistry);
 
         PriceStore priceStore = mock(PriceStore.class);
         when(priceStore.find("AAPL")).thenReturn(Optional.empty());
@@ -140,7 +147,7 @@ class MarketDataRefreshJobWireMockTest {
         props.setBaseUrl("http://localhost:" + wireMockServer.port());
         props.setCookieUrl("http://localhost:" + wireMockServer.port() + "/cookie");
 
-        ExternalMarketDataClient client = new YahooFinanceExternalMarketDataClient(props, meterRegistry);
+        ExternalMarketDataClient client = new YahooFinanceExternalMarketDataClient(props, NO_RETRY, meterRegistry);
 
         AssetPrice existing = new AssetPrice("AAPL", BigDecimal.valueOf(100.0));
         PriceStore priceStore = mock(PriceStore.class);
@@ -154,7 +161,7 @@ class MarketDataRefreshJobWireMockTest {
         MarketDataRefreshService refreshService =
                 newRefreshService(priceStore, client, supportedCatalog, kafkaTemplate);
 
-        refreshService.refresh();
+        assertThatThrownBy(refreshService::refresh).isInstanceOf(IncompleteRefreshException.class);
 
         verify(priceStore, never()).save(any());
         verifyNoInteractions(kafkaTemplate);
@@ -201,7 +208,7 @@ class MarketDataRefreshJobWireMockTest {
         props.setBaseUrl("http://localhost:" + wireMockServer.port());
         props.setCookieUrl("http://localhost:" + wireMockServer.port() + "/cookie");
 
-        ExternalMarketDataClient client = new YahooFinanceExternalMarketDataClient(props, meterRegistry);
+        ExternalMarketDataClient client = new YahooFinanceExternalMarketDataClient(props, NO_RETRY, meterRegistry);
 
         PriceStore priceStore = mock(PriceStore.class);
         when(priceStore.find("AAPL")).thenReturn(Optional.empty());

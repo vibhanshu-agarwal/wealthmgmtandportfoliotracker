@@ -4,6 +4,7 @@ package com.wealth.insight.adapter.out.ai;
 import com.wealth.insight.application.port.out.AiInsightService;
 import com.wealth.insight.domain.SentimentSource;
 import com.wealth.insight.domain.TickerSummary;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.cache.annotation.Cacheable;
@@ -29,7 +30,8 @@ class SentimentSourceDeclarationTest {
     @Test
     void azureAdapter_declaresAzureOpenAi_andKeysItsCacheByThatSource() throws Exception {
         AzureOpenAiInsightService service =
-                new AzureOpenAiInsightService(mock(ChatClient.Builder.class, RETURNS_DEEP_STUBS));
+                new AzureOpenAiInsightService(mock(ChatClient.Builder.class, RETURNS_DEEP_STUBS),
+                        CircuitBreaker.ofDefaults("test"));
 
         assertThat(service.sentimentSource()).isEqualTo(SentimentSource.AZURE_OPENAI);
         assertThat(cacheKey(AzureOpenAiInsightService.class)).isEqualTo("'AZURE_OPENAI:' + #ticker");

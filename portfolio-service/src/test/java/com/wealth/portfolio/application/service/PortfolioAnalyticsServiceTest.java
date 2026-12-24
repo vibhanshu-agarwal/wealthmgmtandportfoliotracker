@@ -10,7 +10,7 @@ import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto;
 import com.wealth.portfolio.application.port.out.AnalyticsQueryRow;
 import com.wealth.portfolio.application.port.out.FxRateProvider;
 import com.wealth.portfolio.domain.DisplayAssetClassMapper;
-import com.wealth.portfolio.domain.FxRateUnavailableException;
+import com.wealth.portfolio.domain.ExchangeRates;
 import com.wealth.portfolio.domain.UserNotFoundException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -20,6 +20,7 @@ import static org.mockito.Mockito.*;
 
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /**
  * Unit tests for {@link PortfolioAnalyticsService}.
@@ -46,6 +48,8 @@ class PortfolioAnalyticsServiceTest {
 
     private ValuationStore valuationStore;
     private PortfolioStore portfolioStore;
+    /** Units per USD. A currency that is not here has no rate. */
+    private Map<String, BigDecimal> unitsPerUsd;
     private FxRateProvider fxRateProvider;
     private FxProperties fxProperties;
     private SeedTickerRegistry seedTickerRegistry;
@@ -57,7 +61,8 @@ class PortfolioAnalyticsServiceTest {
     @BeforeEach
     void setUp() {
         valuationStore = mock(ValuationStore.class);
-        fxRateProvider = mock(FxRateProvider.class);
+        unitsPerUsd = new HashMap<>(Map.of("USD", BigDecimal.ONE));
+        fxRateProvider = () -> new ExchangeRates(unitsPerUsd);
         fxProperties = mock(FxProperties.class);
         seedTickerRegistry = mock(SeedTickerRegistry.class);
         portfolioStore = mock(PortfolioStore.class);
@@ -71,13 +76,15 @@ class PortfolioAnalyticsServiceTest {
         service = new PortfolioAnalyticsService(
                 valuationStore, portfolioStore,
                 fxRateProvider, fxProperties, seedTickerRegistry,
-                com.wealth.portfolio.application.AssetPriceFreshnessProperties.defaults());
+                com.wealth.portfolio.application.AssetPriceFreshnessProperties.defaults(),
+                mock(PlatformTransactionManager.class));
     }
 
     // ── Core behaviour tests ─────────────────────────────────────────────────
 
     @Test
-    void singleHolding_sameCurrency_noFxCall() {
+    void singleHolding_sameCurrency_needsNoRates() {
+        unitsPerUsd.clear();
         stubQuery(
                 List.of(
                         holdingRow("AAPL", "10", "200.00", "USD", null, null, null, null, null),
@@ -91,7 +98,7 @@ class PortfolioAnalyticsServiceTest {
 
         PortfolioAnalyticsDto result = service.getAnalytics(USER_ID);
 
-        verifyNoInteractions(fxRateProvider);
+        assertThat(result.partialValuation()).isFalse();
         assertThat(result.totalValue()).isEqualByComparingTo("2000.0000");
         assertThat(result.holdings()).hasSize(1);
         assertThat(result.holdings().getFirst().currentValueBase()).isEqualByComparingTo("2000.0000");
@@ -99,7 +106,7 @@ class PortfolioAnalyticsServiceTest {
 
     @Test
     void singleHolding_foreignCurrency_fxApplied() {
-        when(fxRateProvider.getRate("EUR", "USD")).thenReturn(new BigDecimal("1.10"));
+        usdPerUnit("EUR", "1.10");
 
         stubQuery(
                 List.of(
@@ -281,7 +288,7 @@ class PortfolioAnalyticsServiceTest {
         // currentValueBase = 5 × 1500 × 0.012 = 90
         // costBasisBase    = 5 × 1400 × 0.012 = 84
         // P&L = 90 - 84 = +6
-        when(fxRateProvider.getRate("INR", "USD")).thenReturn(new BigDecimal("0.012"));
+        usdPerUnit("INR", "0.012");
 
         stubQuery(List.of(holdingRow("INFY.NS", "5", "1500.00", "INR", null, null, null, "1400.00", "INR")));
 
@@ -302,7 +309,7 @@ class PortfolioAnalyticsServiceTest {
         // currentValueBase = 10 × 200 × 1.0 = 2000
         // costBasisBase    = 10 × 165.00 × 1.10 = 1815
         // P&L = 2000 - 1815 = +185
-        when(fxRateProvider.getRate("EUR", "USD")).thenReturn(new BigDecimal("1.10"));
+        usdPerUnit("EUR", "1.10");
 
         stubQuery(List.of(holdingRow("AAPL", "10", "200.00", "USD", null, null, null, "165.00", "EUR")));
 
@@ -320,8 +327,6 @@ class PortfolioAnalyticsServiceTest {
         // INFY.NS (INR quote, INR basis) — quote FX available, but cost-basis FX unavailable
         // → the INFY.NS holding must be excluded from BOTH totalValue and totalCostBasis
         //   to avoid reporting its full value as profit.
-        when(fxRateProvider.getRate("INR", "USD"))
-                .thenThrow(new FxRateUnavailableException("INR", "USD", null));
 
         stubQuery(List.of(
                 holdingRow("AAPL",    "10", "200.00", "USD", null, null, null, "180.00", "USD"),
@@ -342,8 +347,6 @@ class PortfolioAnalyticsServiceTest {
         // is unavailable → goes into unavailableCostBasisTickers → excluded from both
         // totalValue and totalCostBasis. anyHasBasis must also exclude it, so the aggregate
         // reports null (unavailable) not $0.00 / 0% (phantom break-even).
-        when(fxRateProvider.getRate("EUR", "USD"))
-                .thenThrow(new FxRateUnavailableException("EUR", "USD", null));
 
         // quote = USD (resolves to 1.0), cost basis = EUR (FX unavailable)
         stubQuery(List.of(
@@ -493,7 +496,7 @@ class PortfolioAnalyticsServiceTest {
     @Test
     void d11_positionValue_isConvertedToBaseCurrency() {
         // 5 × (1242.30 − 1200.00) INR × 0.012 USD/INR = 5 × 42.30 × 0.012 = 2.538 USD.
-        when(fxRateProvider.getRate("INR", "USD")).thenReturn(new BigDecimal("0.012"));
+        usdPerUnit("INR", "0.012");
         Instant refAt = Instant.now().minus(24, ChronoUnit.HOURS);
         stubQuery(List.of(holdingRow("RELIANCE.NS", "5", "1242.30", "INR", "1200.00", refAt, "WITHIN_24H_WINDOW", null, null)));
 
@@ -518,8 +521,6 @@ class PortfolioAnalyticsServiceTest {
 
     @Test
     void d11_positionValue_nullWithoutReference_withoutPrice_orWithoutFx() {
-        when(fxRateProvider.getRate("INR", "USD"))
-                .thenThrow(new FxRateUnavailableException("INR", "USD", null));
         Instant refAt = Instant.now().minus(24, ChronoUnit.HOURS);
         stubQuery(List.of(
                 holdingRow("AAPL", "10", "200.00", "USD", null, null, null, null, null),
@@ -565,8 +566,6 @@ class PortfolioAnalyticsServiceTest {
     void d11_totals_excludeHoldingWithoutFx() {
         // AAPL 10 @ 200, ref 190 → change 100, value 2000. INFY.NS has no INR rate → excluded.
         // percent = 100 / (2000 − 100) × 100 = 5.263157… → 5.2632
-        when(fxRateProvider.getRate("INR", "USD"))
-                .thenThrow(new FxRateUnavailableException("INR", "USD", null));
         Instant refAt = Instant.now().minus(24, ChronoUnit.HOURS);
         stubQuery(List.of(
                 holdingRow("AAPL", "10", "200.00", "USD", "190.00", refAt, "WITHIN_24H_WINDOW", null, null),
@@ -625,8 +624,6 @@ class PortfolioAnalyticsServiceTest {
         // SAP is quoted in USD, so its own 24h value is known: 4 × (150 − 140) = 40.
         // Its EUR cost basis has no rate, so totalValue excludes it; the 24h totals must too.
         // Totals therefore come from AAPL alone: change 100, percent 5.2632 (as above).
-        when(fxRateProvider.getRate("EUR", "USD"))
-                .thenThrow(new FxRateUnavailableException("EUR", "USD", null));
         Instant refAt = Instant.now().minus(24, ChronoUnit.HOURS);
         stubQuery(List.of(
                 holdingRow("AAPL", "10", "200.00", "USD", "190.00", refAt, "WITHIN_24H_WINDOW", null, null),
@@ -792,7 +789,7 @@ class PortfolioAnalyticsServiceTest {
     @Test
     void task54_displayAssetClass_nse_mapsToStock() {
         stubSeedTicker("RELIANCE.NS", "NSE", "INR");
-        when(fxRateProvider.getRate("INR", "USD")).thenReturn(new BigDecimal("0.012"));
+        usdPerUnit("INR", "0.012");
         stubQuery(List.of(holdingRow("RELIANCE.NS", "1", "2800", "INR", null, null, null, null, null)));
 
         PortfolioAnalyticsDto result = service.getAnalytics(USER_ID);
@@ -1067,6 +1064,11 @@ class PortfolioAnalyticsServiceTest {
         Map<String, HoldingAnalyticsDto> map = new HashMap<>();
         result.holdings().forEach(h -> map.put(h.ticker(), h));
         return map;
+    }
+
+    /** Sets the rate so that one unit of the currency is worth this many US dollars. */
+    private void usdPerUnit(String currency, String usd) {
+        unitsPerUsd.put(currency, BigDecimal.ONE.divide(new BigDecimal(usd), MathContext.DECIMAL64));
     }
 
     private static String daysAgo(int days) {

@@ -12,6 +12,13 @@ processResources {
     from(rootProject.file('config/seed-tickers.json')) { into 'catalog' }
 }
 
+dependencyManagement {
+    imports {
+        // The version of the starter below. Spring Cloud would lower the parts it consists of to 2.3.0.
+        mavenBom "io.github.resilience4j:resilience4j-bom:2.4.0"
+    }
+}
+
 dependencies {
     implementation project(':common-dto')
     implementation project(':common-observability')

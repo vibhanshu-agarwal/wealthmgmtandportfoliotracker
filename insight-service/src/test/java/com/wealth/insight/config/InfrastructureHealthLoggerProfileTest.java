@@ -54,6 +54,7 @@ class InfrastructureHealthLoggerProfileTest {
         // Prevent listener containers from auto-starting — avoids any broker
         // connection attempt while keeping KafkaProperties in the context.
         registry.add("spring.kafka.listener.auto-startup", () -> "false");
+        registry.add("spring.kafka.admin.auto-create", () -> "false");
     }
 
     // -------------------------------------------------------------------------

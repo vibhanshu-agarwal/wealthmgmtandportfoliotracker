@@ -58,11 +58,10 @@ model and cache an answer. These sessions are not "read-only" merely because hol
 
 There is no arbitrary calendar deadline or fixed appointment imposed by this guide. For tests
 requiring stable prices/FX, use a bounded window without overlapping data refresh. Terraform
-source schedules the market Job at `0 8 * * *` (08:00 UTC); the portfolio FX cache eviction
-uses `fx.refresh-cron`, explicitly set to 06:00 by the Azure profile, with no explicit annotation
-timezone. Confirm runtime timezone and whether the service is running before treating it as an
-observed 06:00 UTC event.
-Neither schedule is proof that today's refresh succeeded. Starting a Job is an operation separate
+source schedules the market Job at `0 8 * * *` (08:00 UTC). FX rates have no schedule: a running
+portfolio-service fetches them again on the first request after one hour, and a restarted one fetches
+them on its first request.
+The schedule is not proof that today's refresh succeeded. Starting a Job is an operation separate
 from Terraform provisioning and requires its own approval.
 
 ## 3. Deploy versus Terraform — do not interchange them
@@ -113,6 +112,23 @@ db.outbox_events.find({ status: "PARKED" }, { key: 1, error: 1, createdAt: 1 })
 // After the cause is fixed, let the next relay run send it again:
 db.outbox_events.updateOne({ _id: ObjectId("<id>"), status: "PARKED" }, { $set: { status: "PENDING" }, $unset: { error: "" } })
 ```
+
+### Dead letters of insight-service
+
+An event that `insight-service` cannot process goes to the topic `market-prices.insight.DLT`, and the service
+logs an error with `[INSIGHT-DLQ]`. No program reads this topic. The headers name the original topic, partition
+and offset, and the error. Reading it needs approval like any other access to the live Kafka (command for the Kafka 4.2 tools or later):
+
+```bash
+kafka-console-consumer --bootstrap-server <host:port> --command-config <client.properties> \
+  --topic market-prices.insight.DLT --from-beginning \
+  --formatter-property print.key=true --formatter-property print.headers=true
+```
+
+There is no replay. The next daily refresh sends a new price for each ticker.
+
+The service creates the topic when it starts. If its log then shows `Could not configure topics`, restart it once
+Kafka can be reached. Without the topic, a failed event blocks the events behind it.
 
 ## 5. Rollback and future candidate reliance
 

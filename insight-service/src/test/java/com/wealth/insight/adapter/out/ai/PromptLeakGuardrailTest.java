@@ -37,6 +37,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         properties = {
                 "spring.ai.model.chat=none",
                 "spring.kafka.bootstrap-servers=localhost:0",
+                "spring.kafka.admin.auto-create=false",
                 "spring.kafka.listener.auto-startup=false"
         }
 )

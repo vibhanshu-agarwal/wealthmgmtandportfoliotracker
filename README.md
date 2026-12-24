@@ -97,11 +97,12 @@ fallback, currency-pair or model-resolution edge.
 
 ## 🧱 Enterprise Resilience & Event-Driven Data
 
-- **Background Market Data Ingestion:** Market prices are fetched in the background from delayed external providers (e.g., Yahoo Finance) via a hardened `ExternalMarketDataClient`. When the provider fails (429 rate limits, 5xx outages or network errors), the refresh logs the failure and the platform keeps serving the last stored prices. A **Resilience4j** retry policy is configured but does not run yet.
+- **Background Market Data Ingestion:** Market prices are fetched in the background from delayed external providers (e.g., Yahoo Finance) via a hardened `ExternalMarketDataClient`. When the provider fails (429 rate limits, 5xx outages or network errors), **Resilience4j** retries that batch of tickers with growing waits. If it still fails, those tickers keep their last stored prices, the other batches are saved as usual, and the daily job reports the failure.
 - **Transactional Outbox:** `market-data-service` saves each price and its `PriceUpdatedEvent` in one MongoDB transaction, and a relay sends the event to Kafka afterwards. If Kafka is down or the process dies, the event waits and goes out with the next run. [ADR-007](docs/adr/ADR-007-transactional-outbox.md) explains the design.
 - **Kafka-Backed Price Propagation:** Fresh prices are published as `PriceUpdatedEvent` messages on **Kafka**, which in turn hydrate downstream services (like `insight-service`) and their **Redis** caches without coupling user requests to external APIs.
-- **Poison-Message Handling (DLT):** The `portfolio-service` consumer registers `MalformedEventException` as non-retryable and routes poison/malformed records to a dead-letter topic (`market-prices.DLT`) via Spring Kafka's `DefaultErrorHandler` + `DeadLetterPublishingRecoverer`, so a single bad event never stalls the consumer.
+- **Poison-Message Handling (DLT):** The `portfolio-service` consumer registers `MalformedEventException` as non-retryable and routes poison/malformed records to a dead-letter topic (`market-prices.DLT`) via Spring Kafka's `DefaultErrorHandler` + `DeadLetterPublishingRecoverer`, so a single bad event never stalls the consumer. `insight-service` does the same with its own topic (`market-prices.insight.DLT`). If Redis is down, it keeps the event and waits instead.
 - **Stored-data degradation:** valuation/market-summary reads use internal PostgreSQL projections, MongoDB and Redis rather than fetching Yahoo prices on each user request. Missing/stale prices and partial coverage remain visible. This does not guarantee availability of every dependency; chat can still wait on an LLM and fall back.
+- **LLM time limit and circuit breaker:** each call to Azure OpenAI may take 10 seconds. If half of the recent calls fail, a **Resilience4j** circuit breaker stops them for 60 seconds, and chat answers from the stored prices, without the model.
 - **Gateway Rate Limiting:** Redis-backed per-route token buckets: standard routes (10 req/s, burst 20), cost-sensitive AI routes (~10 req/min, burst 5), and a separate auth-endpoint tier. Rate limiting is designed to fail open when Redis is unavailable, with the resulting cost exposure. 429 responses carry `Retry-After`; frontend handling distinguishes throttling from session expiry. Trusted-hop XFF derivation assumes the configured ingress topology.
 - **Distributed Tracing:** vendor-neutral OTLP export through the ACA managed agent into Application Insights; the accepted delivery verified gateway and Kafka producer/consumer trace continuity. `common-observability` sanitizes spans and uses bounded/non-blocking export behavior. Workspace caps and budget alerts are cost controls, not a total bill ceiling. See the [observability runbook](docs/runbooks/OBSERVABILITY.md) for source scope and maintenance limitations.
 
@@ -298,8 +299,8 @@ BUILD SUCCESSFUL
 The backend test suite includes:
 
 - **Contract & serialization tests** — Jackson 3 (`tools.jackson`) round-trip and wire-contract tests that pin the `PriceUpdatedEvent` shape across the Kafka producer/consumer boundary.
-- **WireMock-based slice tests** that simulate a `503` failure from Yahoo Finance to verify that the last stored prices are kept when the provider is down.
-- **Kafka DLT integration tests** (`DlqIntegrationTest`, `PriceUpdatedEventKafkaRoundTripIT`) proving poison messages route to `market-prices.DLT` without crashing the consumer.
+- **WireMock-based slice tests** that simulate a `503` failure from Yahoo Finance to verify that the last stored prices are kept when the provider is down, and `YahooRetryTest` for the retry rules.
+- **Kafka DLT integration tests** (`DlqIntegrationTest`, `PriceUpdatedEventKafkaRoundTripIT`, `PriceEventDeadLetterIT`) proving poison messages route to the dead-letter topics without crashing the consumers.
 - **Distributed-tracing tests** verifying W3C `traceparent` propagation across the reactive gateway boundary (OTLP export gated off by default).
 
 2. Frontend unit/component tests (Vitest + RTL + MSW)

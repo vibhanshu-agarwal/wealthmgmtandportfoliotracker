@@ -80,7 +80,8 @@ class AiProviderProfileValidatorPropertyTest {
                     AiProviderProfileValidator.class,
                     MockAiInsightService.class,
                     BedrockAiInsightService.class,
-                    AzureOpenAiInsightService.class
+                    AzureOpenAiInsightService.class,
+                    AzureOpenAiCircuitBreaker.class
             );
 
     // ── Fast path: mutual-exclusion logic in isolation ────────────────────────

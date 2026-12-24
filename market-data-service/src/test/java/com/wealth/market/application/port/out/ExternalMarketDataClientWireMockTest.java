@@ -8,8 +8,9 @@ import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import io.github.resilience4j.retry.RetryConfig;
+import io.github.resilience4j.retry.RetryRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -17,9 +18,11 @@ import java.util.Map;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ExternalMarketDataClientWireMockTest {
+
+    /** YahooRetryTest covers the retries. */
+    private static final RetryRegistry NO_RETRY = RetryRegistry.of(RetryConfig.custom().maxAttempts(1).build());
 
     private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
@@ -54,7 +57,7 @@ class ExternalMarketDataClientWireMockTest {
         String base = "http://localhost:" + wireMockServer.port();
         props.setBaseUrl(base);
         props.setCookieUrl(base + "/cookie");
-        return new YahooFinanceExternalMarketDataClient(props, meterRegistry);
+        return new YahooFinanceExternalMarketDataClient(props, NO_RETRY, meterRegistry);
     }
 
     @Test
@@ -79,23 +82,28 @@ class ExternalMarketDataClientWireMockTest {
 
         YahooFinanceExternalMarketDataClient client = newClient(new ExternalMarketDataProperties());
 
-        Map<String, BigDecimal> prices = client.getLatestPrices(List.of("AAPL", "MSFT"));
+        Map<String, BigDecimal> prices = client.getLatestPrices(List.of("AAPL", "MSFT")).prices();
 
         assertThat(prices).containsEntry("AAPL", BigDecimal.valueOf(150.0));
         assertThat(prices).containsEntry("MSFT", BigDecimal.valueOf(300.0));
     }
 
     @Test
-    void propagatesServerErrorsAfterWireMockReturns503() {
-        stubFor(get(urlPathEqualTo("/v7/finance/quote"))
-                .willReturn(aResponse().withStatus(503)));
+    void aFailedBatchDoesNotRepeatOrLoseTheOthers() {
+        for (String symbol : List.of("AAPL", "MSFT", "TSLA")) {
+            stubFor(get(urlPathEqualTo("/v7/finance/quote"))
+                    .withQueryParam("symbols", equalTo(symbol))
+                    .willReturn(symbol.equals("MSFT") ? aResponse().withStatus(503) : okJson(
+                            "{\"quoteResponse\":{\"result\":[{\"symbol\":\"%s\",\"regularMarketPrice\":1.0}]}}".formatted(symbol))));
+        }
+        ExternalMarketDataProperties props = new ExternalMarketDataProperties();
+        props.setBatchSize(1);
 
-        YahooFinanceExternalMarketDataClient client = newClient(new ExternalMarketDataProperties());
+        FetchedPrices fetched = newClient(props).getLatestPrices(List.of("AAPL", "MSFT", "TSLA"));
 
-        assertThatThrownBy(() -> client.getLatestPrices(List.of("AAPL")))
-                .isInstanceOf(WebClientResponseException.class);
-
-        WireMock.verify(getRequestedFor(urlPathEqualTo("/v7/finance/quote")));
+        assertThat(fetched.prices()).containsOnlyKeys("AAPL", "TSLA");
+        assertThat(fetched.failedBatches()).isEqualTo(1);
+        WireMock.verify(3, getRequestedFor(urlPathEqualTo("/v7/finance/quote")));
     }
 
     @Test
@@ -121,7 +129,7 @@ class ExternalMarketDataClientWireMockTest {
         props.setBatchSize(1);
         YahooFinanceExternalMarketDataClient client = newClient(props);
 
-        Map<String, BigDecimal> prices = client.getLatestPrices(List.of("AAPL", "MSFT"));
+        Map<String, BigDecimal> prices = client.getLatestPrices(List.of("AAPL", "MSFT")).prices();
 
         assertThat(prices).containsEntry("AAPL", BigDecimal.valueOf(1.0));
         assertThat(prices).containsEntry("MSFT", BigDecimal.valueOf(2.0));
@@ -142,7 +150,7 @@ class ExternalMarketDataClientWireMockTest {
 
         YahooFinanceExternalMarketDataClient client = newClient(new ExternalMarketDataProperties());
 
-        Map<String, BigDecimal> prices = client.getLatestPrices(List.of("AAPL"));
+        Map<String, BigDecimal> prices = client.getLatestPrices(List.of("AAPL")).prices();
 
         assertThat(prices).containsEntry("AAPL", BigDecimal.valueOf(42.0));
 
@@ -181,7 +189,7 @@ class ExternalMarketDataClientWireMockTest {
 
         YahooFinanceExternalMarketDataClient client = newClient(new ExternalMarketDataProperties());
 
-        Map<String, BigDecimal> prices = client.getLatestPrices(List.of("AAPL"));
+        Map<String, BigDecimal> prices = client.getLatestPrices(List.of("AAPL")).prices();
 
         assertThat(prices).containsEntry("AAPL", BigDecimal.valueOf(99.0));
         // Quote attempted twice (401 then success); crumb re-fetched for the retry.
@@ -190,16 +198,14 @@ class ExternalMarketDataClientWireMockTest {
     }
 
     @Test
-    void propagatesUnauthorizedWhenRetryAlsoFails() {
-        // Persistent 401 (e.g. Yahoo IP block) — after one refresh+retry the error propagates
-        // so the caller (MarketDataRefreshService) can fall back to cached prices.
+    void theBatchFailsWhenTheNewSessionIsUnauthorizedToo() {
+        // Persistent 401 (e.g. Yahoo IP block)
         stubFor(get(urlPathEqualTo("/v7/finance/quote"))
                 .willReturn(aResponse().withStatus(401)));
 
         YahooFinanceExternalMarketDataClient client = newClient(new ExternalMarketDataProperties());
 
-        assertThatThrownBy(() -> client.getLatestPrices(List.of("AAPL")))
-                .isInstanceOf(WebClientResponseException.Unauthorized.class);
+        assertThat(client.getLatestPrices(List.of("AAPL")).failedBatches()).isEqualTo(1);
 
         WireMock.verify(2, getRequestedFor(urlPathEqualTo("/v7/finance/quote")));
     }
@@ -221,7 +227,7 @@ class ExternalMarketDataClientWireMockTest {
 
         YahooFinanceExternalMarketDataClient client = newClient(new ExternalMarketDataProperties());
 
-        Map<String, BigDecimal> prices = client.getLatestPrices(List.of("AAPL"));
+        Map<String, BigDecimal> prices = client.getLatestPrices(List.of("AAPL")).prices();
 
         assertThat(prices).containsEntry("AAPL", BigDecimal.valueOf(7.0));
         // No cookie => crumb fetch is short-circuited, and the quote carries no crumb param.

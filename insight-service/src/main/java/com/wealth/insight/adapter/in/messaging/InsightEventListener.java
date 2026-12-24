@@ -29,6 +29,10 @@ public class InsightEventListener {
 
     @KafkaListener(topics = "market-prices", groupId = "insight-group", containerFactory = "kafkaListenerContainerFactory")
     public void onPriceUpdated(PriceUpdatedEvent event) {
+        if (event == null || event.ticker() == null || event.ticker().isBlank()
+                || event.newPrice() == null || event.newPrice().signum() <= 0) {
+            throw new MalformedEventException("A price event needs a ticker and a positive price, got: " + event);
+        }
         log.info("Insight: Processing price update for ticker: {} @ {} (observedAt={})",
                 event.ticker(), event.newPrice(), event.observedAt());
         recordPriceUpdate.processUpdate(event);
