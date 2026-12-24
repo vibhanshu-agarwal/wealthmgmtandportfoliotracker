@@ -533,7 +533,8 @@ jobs:
   #         Playwright E2E, and publish to GHCR
   # ──────────────────────────────────────────────
   docker-build-verify:
-    # Playwright 1.59 cannot install Chromium on Ubuntu 26.04, the new ubuntu-latest.
+    # Playwright 1.59 does not support Ubuntu 26.04, the new ubuntu-latest. This job installs no
+    # browser: it uses the runner's own Chrome.
     runs-on: ubuntu-24.04
     needs: pact-consumer
     timeout-minutes: 45
