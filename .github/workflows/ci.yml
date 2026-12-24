@@ -67,7 +67,8 @@ jobs:
 
   # Integration tests with real infrastructure (Postgres, Kafka via Testcontainers)
   integration-tests:
-    runs-on: ubuntu-latest
+    # ubuntu-latest has Linux 7.0, where MongoDB 8.0 refuses to start (SERVER-121912).
+    runs-on: ubuntu-24.04
     needs: unit-tests
 
     services:

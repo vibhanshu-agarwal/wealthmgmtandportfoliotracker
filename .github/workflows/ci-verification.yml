@@ -448,7 +448,8 @@ jobs:
   # Job 2: Integration tests (Testcontainers)
   # ──────────────────────────────────────────────
   integration-tests:
-    runs-on: ubuntu-latest
+    # ubuntu-latest has Linux 7.0, where MongoDB 8.0 refuses to start (SERVER-121912).
+    runs-on: ubuntu-24.04
     needs: unit-tests
     steps:
       - uses: actions/checkout@v4
@@ -533,7 +534,8 @@ jobs:
   #         Playwright E2E, and publish to GHCR
   # ──────────────────────────────────────────────
   docker-build-verify:
-    runs-on: ubuntu-latest
+    # ubuntu-latest has Linux 7.0, where MongoDB 8.0 refuses to start (SERVER-121912).
+    runs-on: ubuntu-24.04
     needs: pact-consumer
     timeout-minutes: 45
     env:
