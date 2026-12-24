@@ -175,8 +175,8 @@ ones, equal-time conflicting payloads are rejected, and history identities are d
 The DLT/retry handler is a portfolio-consumer control, not proof that every consumer has the
 same failure semantics.
 
-Insight retains timestamp-identified observations, but its multi-command cache update is not
-an atomic monotonic-latest transaction. Redis loss/restart does not automatically trigger a
+Insight identifies an observation by ticker and time and records it in one Redis script: a repeated
+event changes nothing, and a late one never replaces a newer price. Redis loss/restart does not automatically trigger a
 full Mongo replay; the earlier startup-hydration design is historical, not current behavior.
 Refresh success does not imply every ticker updated or both consumers are caught up.
 

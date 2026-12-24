@@ -56,8 +56,8 @@ topics or replay production data.
   Stale means older than 50 hours, not exactly 50 hours.
 - Mongo write plus Kafka publish is not one transaction. Preserve the distinction between
   accepted observation, completed publication and consumer catch-up.
-- Portfolio monotonic projection/history guards do not establish insight Redis atomicity,
-  universal event-ID dedup or exactly-once delivery.
+- Both consumers tolerate repeated and late price events: portfolio through its projection guards,
+  insight through one Redis script. This is not a universal event-ID dedup or exactly-once delivery.
 - JWT subject injection is not proof of every downstream endpoint's ownership checks.
   The path-ID advisor's source-confirmed
   [IDOR](../todos/backlog/portfolio-advisor-cross-user-authorization/README.md) is CLOSED by route

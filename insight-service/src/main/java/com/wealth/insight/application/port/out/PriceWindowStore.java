@@ -9,9 +9,10 @@ import java.util.Set;
 /** Keeps the latest price and the most recent price observations of each ticker. */
 public interface PriceWindowStore {
 
+    /** A repeated event changes nothing. A late one never replaces a newer price. */
     void record(PriceUpdatedEvent event);
 
-    /** Tickers updated in the last 24 hours. */
+    /** Tickers whose newest observation is at most 50 hours old. */
     Set<String> recentTickers();
 
     PriceWindow load(String ticker);
