@@ -19,7 +19,7 @@ wealthmgmtandportfoliotracker/
 
 ## Backend Service Layout
 
-`portfolio-service`, `market-data-service` and `insight-service` use hexagonal packages. The reasons are in [ADR-006](../../docs/adr/ADR-006-hexagonal-packages.md).
+`portfolio-service`, `market-data-service` and `insight-service` use hexagonal packages. The remaining ports, and the ArchUnit test that enforces the layers, are added one service at a time. The reasons are in [ADR-006](../../docs/adr/ADR-006-hexagonal-packages.md).
 
 ```
 {service}/

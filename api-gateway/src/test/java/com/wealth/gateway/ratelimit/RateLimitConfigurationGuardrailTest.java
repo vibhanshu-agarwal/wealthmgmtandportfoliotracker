@@ -1,6 +1,5 @@
 package com.wealth.gateway.ratelimit;
 
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tngtech.archunit.core.domain.JavaClasses;

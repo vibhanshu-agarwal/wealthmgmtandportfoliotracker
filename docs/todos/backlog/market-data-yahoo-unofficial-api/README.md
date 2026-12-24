@@ -92,9 +92,9 @@ alert on these so we don't rediscover staleness via the UI:
 - `market.data.provider.session{outcome="error"|"incomplete"}` — handshake failing.
 
 ## Cross-References
-- Client: `market-data-service/src/main/java/com/wealth/market/YahooFinanceExternalMarketDataClient.java`
+- Client: `market-data-service/src/main/java/com/wealth/market/adapter/out/yahoo/YahooFinanceExternalMarketDataClient.java`
 - Config: `market-data-service/src/main/resources/application.yml` (`external-market-data`)
-- Refresh path: `market-data-service/src/main/java/com/wealth/market/MarketDataRefreshService.java`
+- Refresh path: `market-data-service/src/main/java/com/wealth/market/application/service/MarketDataRefreshService.java`
 - Background on the cookie/crumb requirement: Yahoo locked down the quote endpoint; the
   cookie + crumb handshake is the community-established workaround (e.g. `node-yahoo-finance2`
   issue #764). Content rephrased for compliance with source licensing.
