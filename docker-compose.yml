@@ -7,7 +7,7 @@
 # are external managed services (Neon, MongoDB Atlas, Aiven Kafka, Upstash)
 # configured through Azure Container App secrets — NOT these Docker images.
 #
-# Consequence: image bumps below (postgres:18.4, mongo:8.0.26, cp-kafka:8.2.0, redis:8.2.0-alpine)
+# Consequence: image bumps below (postgres:18.4, mongo:8.0.40, cp-kafka:8.2.0, redis:8.2.0-alpine)
 # only affect local dev parity with the managed providers' current versions.
 # They do NOT require a coordinated production migration. A future PR may
 # replace these containers with the third-party providers' local-mode offerings
@@ -22,7 +22,8 @@
 #   - cp-kafka:7.6.0 → :8.2.0 → CP 8.x is KRaft-only (ZooKeeper removed); the
 #     kafka block below already declares KAFKA_PROCESS_ROLES, CLUSTER_ID, and
 #     KAFKA_CONTROLLER_QUORUM_VOTERS, so this is drop-in compatible.
-#   - mongo:7.0 → :8.0.26  → matches the Atlas production engine line.
+#   - mongo:7.0 → :8.0.40  → same 8.0 line as Atlas. 8.0.37 or later is required: older
+#     8.0 images refuse to start on Ubuntu's Linux 7.0, which GitHub's runners use.
 #   - INTERNAL_API_KEY prefers ${TF_VAR_internal_api_key} so a single
 #     Terraform-style env var feeds both compose and `terraform apply`, with
 #     ${INTERNAL_API_KEY} retained as a CI/local fallback for older scripts.
@@ -61,7 +62,7 @@ services:
       start_period: 10s
 
   mongodb:
-    image: '${MONGO_IMAGE:-mongo:8.0.26}'
+    image: '${MONGO_IMAGE:-mongo:8.0.40}'
     container_name: market-db
     environment:
       MONGO_INITDB_DATABASE: market_db
