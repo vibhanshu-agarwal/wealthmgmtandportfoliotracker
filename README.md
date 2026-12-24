@@ -31,6 +31,56 @@ service; displayed data is delayed/stored and the chat is not investment advice.
 [audited backlog](docs/todos/backlog/README.md) · [runbooks](docs/runbooks/README.md) ·
 [current operations/restart](docs/runbooks/CURRENT_OPERATIONS.md).
 
+## 🧭 Architecture Tour
+
+Five stops, about five minutes. Each one links to the code, to a test that proves it, and to the reasons.
+
+| Stop | What to look at | Code | Test | Why |
+|---|---|---|---|---|
+| **1. Hexagonal layers** | Business rules know nothing about databases, Kafka or HTTP | [`PriceEventRelay`](market-data-service/src/main/java/com/wealth/market/application/service/PriceEventRelay.java) uses only [ports](market-data-service/src/main/java/com/wealth/market/application/port/out) | [`HexagonalArchitectureTest`](market-data-service/src/test/java/com/wealth/market/HexagonalArchitectureTest.java) fails the build if a layer is crossed | [ADR-006](docs/adr/ADR-006-hexagonal-packages.md) |
+| **2. Transactional outbox** | A price and its event are saved together, or not at all | [`PriceWriter`](market-data-service/src/main/java/com/wealth/market/application/service/PriceWriter.java) | [`PriceOutboxIT`](market-data-service/src/test/java/com/wealth/market/PriceOutboxIT.java): Kafka down, a crash, two relays at once | [ADR-007](docs/adr/ADR-007-transactional-outbox.md) |
+| **3. Repeated events** | An event can arrive twice or late, and the result is still right | [`JdbcPriceProjectionStore`](portfolio-service/src/main/java/com/wealth/portfolio/adapter/out/persistence/JdbcPriceProjectionStore.java) (PostgreSQL), [`RedisPriceWindowStore`](insight-service/src/main/java/com/wealth/insight/adapter/out/redis/RedisPriceWindowStore.java) (Redis) | [`MarketPriceProjectionTupleIT`](portfolio-service/src/test/java/com/wealth/portfolio/MarketPriceProjectionTupleIT.java), [`RepeatedPriceEventIT`](insight-service/src/test/java/com/wealth/insight/adapter/out/redis/RepeatedPriceEventIT.java) | [ADR-007](docs/adr/ADR-007-transactional-outbox.md#3-why) |
+| **4. Dead-letter topics** | An event that cannot be processed is set aside, and the ones after it go on | [`InsightKafkaConfig`](insight-service/src/main/java/com/wealth/insight/adapter/in/messaging/InsightKafkaConfig.java), [`PortfolioKafkaConfig`](portfolio-service/src/main/java/com/wealth/portfolio/adapter/in/messaging/PortfolioKafkaConfig.java) | [`PriceEventDeadLetterIT`](insight-service/src/test/java/com/wealth/insight/adapter/in/messaging/PriceEventDeadLetterIT.java), [`DlqIntegrationTest`](portfolio-service/src/test/java/com/wealth/portfolio/DlqIntegrationTest.java) | [insight flow](docs/e2e-flows/insight-service-e2e.md) |
+| **5. Limits and circuit breakers** | A slow or broken outside service does not hold up a user | [`OpenErApiRateProvider`](portfolio-service/src/main/java/com/wealth/portfolio/adapter/out/fx/OpenErApiRateProvider.java), [`AzureOpenAiCircuitBreaker`](insight-service/src/main/java/com/wealth/insight/adapter/out/ai/AzureOpenAiCircuitBreaker.java) | [`SlowRateServiceIT`](portfolio-service/src/test/java/com/wealth/portfolio/adapter/out/fx/SlowRateServiceIT.java), [`AzureOpenAiFailureIT`](insight-service/src/test/java/com/wealth/insight/adapter/out/ai/AzureOpenAiFailureIT.java) | [ADR-008](docs/adr/ADR-008-limits-retries-and-breakers.md) |
+
+What is **not** here, and why: a saga and a distributed lock library ([ADR-009](docs/adr/ADR-009-no-saga-no-shedlock.md)).
+
+**The way of a price, from Yahoo to both consumers:**
+
+```mermaid
+flowchart TB
+    Y[Yahoo Finance] --> W
+
+    subgraph market[market-data-service]
+        W[PriceWriter]
+        subgraph mongo[MongoDB, one transaction]
+            P[(market_prices)]
+            O[(outbox_events)]
+        end
+        R[PriceEventRelay]
+        W --> P
+        W --> O
+        O --> R
+    end
+
+    R --> K([Kafka topic market-prices])
+
+    subgraph portfolio[portfolio-service]
+        PL[PriceUpdatedEventListener] --> PM[(PostgreSQL:<br>market_prices)]
+    end
+    subgraph insight[insight-service]
+        IL[InsightEventListener] --> IR[(Redis:<br>latest prices)]
+    end
+
+    K --> PL
+    K --> IL
+    PL -. cannot be processed .-> D1([market-prices.DLT])
+    IL -. cannot be processed .-> D2([market-prices.insight.DLT])
+```
+
+`market_prices` in PostgreSQL is a **read model**: `portfolio-service` updates it from these events and calculates
+valuations from it, so it never has to ask `market-data-service`.
+
 ## Delivered Portfolio Experience
 
 - Gateway-owned signup/login and a separate read-only showcase account; new users start with an
@@ -88,6 +138,51 @@ Identity is handled at the edge: the `api-gateway` owns login and self-service s
 ### 🧭 Hexagonal Packages
 
 `portfolio-service`, `market-data-service` and `insight-service` share one layout: `domain` holds the business rules, `application` the use cases and their ports, `adapter.in` the controllers, Kafka listeners and jobs, and `adapter.out` the databases, caches and external clients. The gateway has no business domain, so it is grouped by feature. An ArchUnit test in each of the three enforces the layers. [ADR-006](docs/adr/ADR-006-hexagonal-packages.md) explains the choices.
+
+`market-data-service` as an example. Adapters on the left call the application, and the application calls the adapters on the right through its ports:
+
+```mermaid
+flowchart LR
+    subgraph in[adapter.in]
+        J[MarketDataRefreshJobRunner]
+        T[OutboxRelayJob]
+        C[MarketPriceController]
+    end
+
+    subgraph app[application]
+        J1([RefreshPrices]) --- S1[MarketDataRefreshService]
+        T1([RelayPriceEvents]) --- S2[PriceEventRelay]
+        C1([GetPrices]) --- S3[MarketPriceService]
+        O1([ExternalMarketDataClient])
+        O2([PriceStore])
+        O3([PriceEventOutbox])
+        O4([PriceEventPublisher])
+        S1 --> O1
+        S1 --> PW[PriceWriter]
+        PW --> O2
+        PW --> O3
+        S2 --> O3
+        S2 --> O4
+        S3 --> O2
+    end
+
+    subgraph out[adapter.out]
+        A1[YahooFinanceExternalMarketDataClient]
+        A2[MongoPriceStore]
+        A3[MongoPriceEventOutbox]
+        A4[KafkaPriceEventPublisher]
+    end
+
+    J --> J1
+    T --> T1
+    C --> C1
+    O1 -. implemented by .-> A1
+    O2 -. implemented by .-> A2
+    O3 -. implemented by .-> A3
+    O4 -. implemented by .-> A4
+```
+
+Rounded boxes are ports. The `domain` package, with `AssetPrice` and the price rules, is plain Java and depends on none of this. The picture shows the main path, not every class.
 
 ### 🛡️ Enforcing Boundaries
 
