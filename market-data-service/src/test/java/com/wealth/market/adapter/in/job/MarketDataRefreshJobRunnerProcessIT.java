@@ -4,12 +4,17 @@ import com.wealth.market.TestContainerImages;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.matching;
+import static com.github.tomakehurst.wiremock.client.WireMock.notMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.matching.StringValuePattern;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -17,7 +22,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -107,6 +114,32 @@ class MarketDataRefreshJobRunnerProcessIT {
         assertThat(withoutKafka.output()).contains("Not every price event reached Kafka: waiting=2 parked=0");
         assertThat(nextDay.exitCode()).isZero();
         assertThat(nextDay.output()).contains("Price event relay: sent=4 parked=0 waiting=0");
+    }
+
+    @Test
+    void aFailedBatchFailsTheRunButKeepsTheGoodOne() throws Exception {
+        var otherBatches = wireMockServer.stubFor(get(urlPathEqualTo("/v7/finance/quote")).atPriority(1)
+                .withQueryParam("symbols", notMatching("(.*,)?AAPL(,.*)?"))
+                .willReturn(aResponse().withStatus(503)));
+        wireMockServer.resetRequests();
+        try {
+            ForkedRun run = runForkedRunner(kafka.getBootstrapServers(), false, null, false,
+                    "-Dresilience4j.retry.instances.externalMarketData.waitDuration=100ms");
+
+            assertThat(run.exitCode()).isEqualTo(1);
+            assertThat(run.output()).contains("updated=2,", "Price event relay: sent=2 parked=0 waiting=0")
+                    .containsPattern("IncompleteRefreshException: \\d batch\\(es\\) failed at Yahoo");
+            assertThat(quoteRequests(matching("(.*,)?AAPL(,.*)?"))).as("requests for the good batch").hasSize(1);
+            assertThat(quoteRequests(notMatching("(.*,)?AAPL(,.*)?"))).as("requests for the others")
+                    .isNotEmpty().allSatisfy((symbols, requests) -> assertThat(requests).hasSize(3));
+        } finally {
+            wireMockServer.removeStub(otherBatches);
+        }
+    }
+
+    private static Map<String, List<LoggedRequest>> quoteRequests(StringValuePattern symbols) {
+        return wireMockServer.findAll(getRequestedFor(urlPathEqualTo("/v7/finance/quote")).withQueryParam("symbols", symbols))
+                .stream().collect(Collectors.groupingBy(request -> request.queryParameter("symbols").firstValue()));
     }
 
     @Test

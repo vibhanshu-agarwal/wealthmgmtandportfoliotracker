@@ -7,6 +7,7 @@ import com.wealth.market.application.port.in.RelayPriceEvents.RelayResult;
 import com.wealth.catalog.CatalogEntry;
 import com.wealth.catalog.SupportedCatalog;
 import com.wealth.market.application.port.out.ExternalMarketDataClient;
+import com.wealth.market.application.port.out.FetchedPrices;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -51,10 +53,14 @@ public class MarketDataRefreshService implements RefreshPrices {
         MDC.put("marketDataRefreshJobId", UUID.randomUUID().toString());
         Timer.Sample wallClock = Timer.start(meterRegistry);
         try {
-            String result = updatePrices();
+            List<String> problems = new ArrayList<>();
+            String result = updatePrices(problems);
             meterRegistry.counter("market.data.refresh.outcome", "result", result).increment();
             // Also when there are no new prices: an earlier run may have left events behind.
-            sendWaitingEvents();
+            sendWaitingEvents(problems);
+            if (!problems.isEmpty()) {
+                throw new IncompleteRefreshException(String.join("; ", problems));
+            }
         } finally {
             wallClock.stop(Timer.builder("market.data.refresh.job")
                     .description("Wall-clock duration of a scheduled market-data refresh run")
@@ -64,7 +70,7 @@ public class MarketDataRefreshService implements RefreshPrices {
     }
 
     /** @return the result for the outcome metric */
-    private String updatePrices() {
+    private String updatePrices(List<String> problems) {
         Instant started = Instant.now();
         List<String> tickers = resolveTrackedTickers();
         if (tickers.isEmpty()) {
@@ -74,14 +80,8 @@ public class MarketDataRefreshService implements RefreshPrices {
 
         log.info("MarketDataRefreshJob: starting refresh for {} ticker(s)", tickers.size());
 
-        Map<String, BigDecimal> latestPrices;
-        try {
-            latestPrices = fetchByProviderSymbol(tickers);
-        } catch (Exception e) {
-            log.error("MarketDataRefreshJob: Yahoo Finance API failed, falling back to cached database prices. " +
-                    "Continuing to serve last-known prices for all tickers. cause={}", e.toString());
-            return "provider_error";
-        }
+        FetchedPrices fetched = fetchByProviderSymbol(tickers);
+        Map<String, BigDecimal> latestPrices = fetched.prices();
 
         int updated = 0;
         int skipped = 0;
@@ -112,14 +112,26 @@ public class MarketDataRefreshService implements RefreshPrices {
         meterRegistry.counter("market.data.refresh.tickers", "outcome", "updated").increment(updated);
         meterRegistry.counter("market.data.refresh.tickers", "outcome", "skipped").increment(skipped);
         meterRegistry.counter("market.data.refresh.tickers", "outcome", "failed").increment(failed);
-        return "completed";
+
+        if (fetched.failedBatches() > 0) {
+            problems.add(fetched.failedBatches() + " batch(es) failed at Yahoo");
+        }
+        if (failed > 0) {
+            problems.add(failed + " ticker(s) could not be saved");
+        }
+        if (updated == 0 && problems.isEmpty()) {
+            problems.add("no price was updated");
+        }
+        if (latestPrices.isEmpty()) {
+            return "provider_error";
+        }
+        return problems.isEmpty() ? "completed" : "incomplete";
     }
 
-    private void sendWaitingEvents() {
+    private void sendWaitingEvents(List<String> problems) {
         RelayResult result = relayPriceEvents.relay();
         if (result.waiting() > 0 || result.parked() > 0) {
-            throw new IncompleteRefreshException("Not every price event reached Kafka: waiting="
-                    + result.waiting() + " parked=" + result.parked());
+            problems.add("Not every price event reached Kafka: waiting=" + result.waiting() + " parked=" + result.parked());
         }
     }
 
@@ -128,22 +140,21 @@ public class MarketDataRefreshService implements RefreshPrices {
      * new symbols, e.g. UNI-USD to UNI7083-USD, and now serves other tokens under the old ones)
      * and returns the prices keyed by catalog ticker, so everything downstream stays keyed by it.
      */
-    Map<String, BigDecimal> fetchByProviderSymbol(List<String> tickers) {
+    private FetchedPrices fetchByProviderSymbol(List<String> tickers) {
         Map<String, String> tickerBySymbol = new LinkedHashMap<>();
         for (String ticker : tickers) {
             String symbol = supportedCatalog.providerSymbol(ticker);
             tickerBySymbol.put(symbol == null ? ticker : symbol, ticker);
         }
-        Map<String, BigDecimal> bySymbol =
-                externalMarketDataClient.getLatestPrices(List.copyOf(tickerBySymbol.keySet()));
+        FetchedPrices fetched = externalMarketDataClient.getLatestPrices(List.copyOf(tickerBySymbol.keySet()));
         Map<String, BigDecimal> byTicker = new HashMap<>();
         tickerBySymbol.forEach((symbol, ticker) -> {
-            BigDecimal price = bySymbol == null ? null : bySymbol.get(symbol);
+            BigDecimal price = fetched.prices().get(symbol);
             if (price != null) {
                 byTicker.put(ticker, price);
             }
         });
-        return byTicker;
+        return new FetchedPrices(byTicker, fetched.failedBatches());
     }
 
     /**

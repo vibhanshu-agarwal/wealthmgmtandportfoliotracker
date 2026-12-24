@@ -1,11 +1,10 @@
 package com.wealth.market.application.port.out;
 
-import java.math.BigDecimal;
 import java.util.Collection;
-import java.util.Map;
 
 public interface ExternalMarketDataClient {
 
-    Map<String, BigDecimal> getLatestPrices(Collection<String> tickers);
+    /** Asks for the prices in batches. A batch that fails does not affect the others. */
+    FetchedPrices getLatestPrices(Collection<String> tickers);
 }
 

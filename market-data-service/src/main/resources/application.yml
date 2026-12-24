@@ -104,8 +104,6 @@ external-market-data:
   provider: yahoo
   base-url: https://query1.finance.yahoo.com
   timeout-ms: 5000
-  max-retries: 3
-  backoff-ms: 500
   batch-size: 50
   # Yahoo's /v7/finance/quote endpoint requires a browser-like User-Agent plus a
   # session cookie + crumb handshake (cookie-url -> crumb-path), otherwise it returns
@@ -118,18 +116,10 @@ external-market-data:
 resilience4j:
   retry:
     instances:
+      # One batch of symbols at Yahoo
       externalMarketData:
         maxAttempts: 3
         waitDuration: 5s
         enableExponentialBackoff: true
         exponentialBackoffMultiplier: 2
-        retryExceptions:
-          - org.springframework.web.reactive.function.client.WebClientResponseException$TooManyRequests
-          - org.springframework.web.reactive.function.client.WebClientResponseException$InternalServerError
-          - java.util.concurrent.TimeoutException
-          - java.io.IOException
-        ignoreExceptions:
-          - org.springframework.web.reactive.function.client.WebClientResponseException$BadRequest
-          - org.springframework.web.reactive.function.client.WebClientResponseException$NotFound
-          - org.springframework.web.reactive.function.client.WebClientResponseException$Forbidden
-          - org.springframework.web.reactive.function.client.WebClientResponseException$Unauthorized
+        retryExceptionPredicate: com.wealth.market.adapter.out.yahoo.TemporaryYahooFailure
