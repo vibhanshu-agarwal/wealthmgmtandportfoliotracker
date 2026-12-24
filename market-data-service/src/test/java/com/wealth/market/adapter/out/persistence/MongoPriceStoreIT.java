@@ -75,6 +75,20 @@ class MongoPriceStoreIT {
                 .usingRecursiveComparison().isEqualTo(price);
     }
 
+    /** The names are the stored format: older documents and the repair job depend on them. */
+    @Test
+    void storesTheSameFieldNamesAsBefore() {
+        store.save(AssetPrice.restore(
+                "AAPL", new BigDecimal("195.25"), "USD", OBSERVED, new BigDecimal("190.10"), REFERENCE));
+
+        Document stored = mongoTemplate.getCollection("market_prices").find().first();
+
+        assertThat(stored).containsOnlyKeys("_id", "currentPrice", "quoteCurrency", "updatedAt",
+                "previousReferencePrice", "previousReferenceAt", "_class");
+        assertThat(stored.getString("_id")).isEqualTo("AAPL");
+        assertThat(stored.getString("_class")).isEqualTo(AssetPriceDocument.class.getName());
+    }
+
     @Test
     void aPriceStoredWithoutValueOrTimeLoadsAsItAlwaysHas() {
         mongoTemplate.getCollection("market_prices").insertOne(new Document("_id", "SHELL"));
