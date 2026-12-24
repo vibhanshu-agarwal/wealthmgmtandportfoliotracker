@@ -52,9 +52,9 @@ public class MarketDataRefreshService implements RefreshPrices {
         Timer.Sample wallClock = Timer.start(meterRegistry);
         try {
             String result = updatePrices();
+            meterRegistry.counter("market.data.refresh.outcome", "result", result).increment();
             // Also when there are no new prices: an earlier run may have left events behind.
             sendWaitingEvents();
-            meterRegistry.counter("market.data.refresh.outcome", "result", result).increment();
         } finally {
             wallClock.stop(Timer.builder("market.data.refresh.job")
                     .description("Wall-clock duration of a scheduled market-data refresh run")

@@ -63,7 +63,7 @@ are rejected rather than silently retried. Market reads serve MongoDB data, not 
 The refresh runner and the audited-baseline manual market-write path submit `PriceUpdatedEvent` on
 `market-prices`, keyed by ticker. Portfolio projects prices/history to PostgreSQL; insight
 maintains Redis observations and summaries. These stores are eventually consistent. A transactional
-outbox in MongoDB makes sure that every stored price is also published
+outbox in MongoDB keeps an event for every stored price until Kafka has it
 ([ADR-007](../adr/ADR-007-transactional-outbox.md)), at least once but not exactly once.
 At `8aa4035b`, the public price POST lacked operator authorization: ordinary self-signup accounts
 could change shared prices. That [security defect](../todos/backlog/public-market-price-write-authorization/README.md)

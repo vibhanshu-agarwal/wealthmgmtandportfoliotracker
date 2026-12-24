@@ -33,8 +33,9 @@ public class PriceEventRelay implements RelayPriceEvents {
     private static final Logger log = LoggerFactory.getLogger(PriceEventRelay.class);
 
     /**
-     * Longer than the slowest wave. Without Kafka the first send gives up after 40 seconds: 30 for the cluster
-     * id that Spring's tracing asks for, and 10 for the topic. Delivery may take another 30 (application.yml).
+     * Longer than a wave takes when Kafka is down. The first send then gives up after 40 seconds: 30 for the
+     * cluster id that Spring's tracing asks for, and 10 for the topic. Delivery may take another 30
+     * (application.yml). A wave that takes longer lets a second relay start; events are then repeated, not lost.
      */
     private static final Duration LEASE_LENGTH = Duration.ofSeconds(120);
     /** Longer than the lease, so waiting for a crashed relay always ends with the lease in hand. */

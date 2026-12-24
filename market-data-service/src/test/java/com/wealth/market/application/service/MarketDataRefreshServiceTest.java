@@ -115,6 +115,18 @@ class MarketDataRefreshServiceTest {
     }
 
     @Test
+    void aFailureAtYahooIsCountedEvenWhenKafkaFailsToo() {
+        outbox.add(List.of(new PriceUpdatedEvent("MSFT", BigDecimal.valueOf(300))));
+        when(client.getLatestPrices(List.of("AAPL"))).thenThrow(new IllegalStateException("Yahoo is down"));
+        when(kafkaTemplate.send(eq("market-prices"), eq("MSFT"), any(PriceUpdatedEvent.class)))
+                .thenReturn(CompletableFuture.failedFuture(new TimeoutException("no broker")));
+
+        assertThatThrownBy(refreshService::refresh).isInstanceOf(IncompleteRefreshException.class);
+
+        assertThat(meterRegistry.counter("market.data.refresh.outcome", "result", "provider_error").count()).isEqualTo(1.0);
+    }
+
+    @Test
     void resolveTrackedTickers_returnsSupportedCatalogActive_onlyAndDoesNotTouchMongo() {
         SupportedCatalog catalog = SupportedCatalog.load();
 
