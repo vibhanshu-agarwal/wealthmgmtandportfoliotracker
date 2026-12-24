@@ -1,7 +1,7 @@
 package com.wealth.insight.adapter.out.ai;
 
-import com.wealth.insight.adapter.in.web.ChatRequest;
-import com.wealth.insight.adapter.in.web.ChatResponse;
+import com.wealth.insight.application.port.in.ChatRequest;
+import com.wealth.insight.application.port.in.ChatResponse;
 import com.wealth.insight.application.service.ChatResolutionService;
 import com.wealth.insight.application.service.ChatResponseBuilder;
 import com.wealth.insight.application.service.MarketDataService;

@@ -20,7 +20,7 @@ class MockAiInsightServicePropertyTest {
     void getSentiment_anyTicker_containsTickerAndNeutral() {
         String ticker = randomTicker();
 
-        String result = service.getSentiment(ticker);
+        String result = service.getSentiment(ticker, null);
 
         assertThat(result).contains(ticker);
         assertThat(result).contains("Neutral");

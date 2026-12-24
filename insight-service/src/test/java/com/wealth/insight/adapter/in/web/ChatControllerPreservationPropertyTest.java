@@ -1,5 +1,7 @@
 package com.wealth.insight.adapter.in.web;
 
+import com.wealth.insight.application.port.in.ChatResponse;
+import com.wealth.insight.application.port.in.ChatRequest;
 import com.wealth.insight.adapter.out.ai.StubAssetResolutionClient;
 import com.wealth.insight.application.port.out.AiInsightService;
 import com.wealth.insight.application.service.ChatResolutionService;
@@ -20,6 +22,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -61,7 +64,7 @@ class ChatControllerPreservationPropertyTest {
         TickerSummary summary = new TickerSummary(
                 symbol, new BigDecimal("123.45"), List.of(new BigDecimal("123.45")), null, null);
         when(mds.getTickerSummary(symbol)).thenReturn(summary);
-        when(ai.getSentiment(anyString())).thenReturn("");
+        when(ai.getSentiment(anyString(), any())).thenReturn("");
 
         String response = resolve(catalog, mds, ai, "How is " + symbol + " doing?");
 
@@ -84,7 +87,7 @@ class ChatControllerPreservationPropertyTest {
         TickerSummary summary = new TickerSummary(
                 symbol, new BigDecimal("420.00"), List.of(new BigDecimal("420.00")), null, null);
         when(mds.getTickerSummary(symbol)).thenReturn(summary);
-        when(ai.getSentiment(anyString())).thenReturn("");
+        when(ai.getSentiment(anyString(), any())).thenReturn("");
 
         String response = resolve(catalog, mds, ai, "$" + symbol + " outlook");
 

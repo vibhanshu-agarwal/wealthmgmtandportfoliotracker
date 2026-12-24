@@ -95,7 +95,7 @@ class AzureOpenAiAssetResolutionClientTest {
     @Test
     void resolve_llmThrowsRuntimeException_throwsUnavailableLlmResolutionException() {
         when(clientMock.prompt().system(anyString()).user(anyString()).call()
-                .entity(LlmResolution.class))
+                .entity(LlmResolutionPayload.class))
                 .thenThrow(new RuntimeException("Connection refused"));
 
         assertThatThrownBy(() -> adapter.resolve("Apple", catalog))
@@ -112,7 +112,7 @@ class AzureOpenAiAssetResolutionClientTest {
         LlmResolutionException original = new LlmResolutionException(
                 LlmResolutionException.Kind.TIMEOUT, "request timed out");
         when(clientMock.prompt().system(anyString()).user(anyString()).call()
-                .entity(LlmResolution.class))
+                .entity(LlmResolutionPayload.class))
                 .thenThrow(original);
 
         // LlmResolutionException must be re-thrown as-is, not double-wrapped
@@ -157,7 +157,9 @@ class AzureOpenAiAssetResolutionClientTest {
 
     private void stubEntity(LlmResolution response) {
         when(clientMock.prompt().system(anyString()).user(anyString()).call()
-                .entity(LlmResolution.class))
-                .thenReturn(response);
+                .entity(LlmResolutionPayload.class))
+                .thenReturn(response == null ? null : new LlmResolutionPayload(
+                        response.intent(), response.entities(), response.resolvedTickers(),
+                        response.candidateTickers(), response.categoryFilter(), response.clarificationReason()));
     }
 }

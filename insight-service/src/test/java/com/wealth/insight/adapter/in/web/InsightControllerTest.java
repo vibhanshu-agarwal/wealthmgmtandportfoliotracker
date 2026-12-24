@@ -1,5 +1,6 @@
 package com.wealth.insight.adapter.in.web;
 
+import com.wealth.insight.application.service.MarketSummaryService;
 import com.wealth.catalog.SupportedCatalog;
 import com.wealth.insight.application.port.out.AiInsightService;
 import com.wealth.insight.application.service.MarketDataService;
@@ -23,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.hamcrest.Matchers.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -38,9 +41,9 @@ class InsightControllerTest {
 
     @BeforeEach
     void setUp() {
-        InsightController controller = new InsightController(
+        InsightController controller = new InsightController(new MarketSummaryService(
                 marketDataService, aiInsightService,
-                new TickerCatalogService(SupportedCatalog.load()));
+                new TickerCatalogService(SupportedCatalog.load())));
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -63,7 +66,7 @@ class InsightControllerTest {
                 List.of(new BigDecimal("178.50"), new BigDecimal("177.20")),
                 new BigDecimal("0.73"), null);
         when(marketDataService.getTickerSummary("AAPL")).thenReturn(summary);
-        when(aiInsightService.getSentiment("AAPL")).thenReturn("AAPL is Bullish. Prices are rising.");
+        when(aiInsightService.getSentiment(eq("AAPL"), any())).thenReturn("AAPL is Bullish. Prices are rising.");
 
         mockMvc.perform(get("/api/insights/market-summary/AAPL"))
                 .andExpect(status().isOk())
@@ -146,7 +149,7 @@ class InsightControllerTest {
     void getTickerSummary_copiesTheDeclaredSentimentSource() throws Exception {
         when(marketDataService.getTickerSummary("AAPL")).thenReturn(new TickerSummary(
                 "AAPL", new BigDecimal("178.50"), List.of(new BigDecimal("178.50")), null, null));
-        when(aiInsightService.getSentiment("AAPL")).thenReturn("Neutral.");
+        when(aiInsightService.getSentiment(eq("AAPL"), any())).thenReturn("Neutral.");
         when(aiInsightService.sentimentSource()).thenReturn(SentimentSource.RULE_BASED);
 
         mockMvc.perform(get("/api/insights/market-summary/AAPL"))
@@ -159,7 +162,7 @@ class InsightControllerTest {
     void getTickerSummary_claimsNoSource_whenTheAdvisorIsUnavailable() throws Exception {
         when(marketDataService.getTickerSummary("AAPL")).thenReturn(new TickerSummary(
                 "AAPL", new BigDecimal("178.50"), List.of(new BigDecimal("178.50")), null, null));
-        when(aiInsightService.getSentiment("AAPL")).thenThrow(new AdvisorUnavailableException("down"));
+        when(aiInsightService.getSentiment(eq("AAPL"), any())).thenThrow(new AdvisorUnavailableException("down"));
 
         mockMvc.perform(get("/api/insights/market-summary/AAPL"))
                 .andExpect(status().isOk())
@@ -171,7 +174,7 @@ class InsightControllerTest {
     void getTickerSummary_claimsNoSource_whenTheAdapterReturnsNoText() throws Exception {
         when(marketDataService.getTickerSummary("AAPL")).thenReturn(new TickerSummary(
                 "AAPL", new BigDecimal("178.50"), List.of(new BigDecimal("178.50")), null, null));
-        when(aiInsightService.getSentiment("AAPL")).thenReturn(null);
+        when(aiInsightService.getSentiment(eq("AAPL"), any())).thenReturn(null);
         // Stubbed so a source wrongly attached to missing text would show up in the response.
         org.mockito.Mockito.lenient().when(aiInsightService.sentimentSource()).thenReturn(SentimentSource.BEDROCK);
 
@@ -196,7 +199,7 @@ class InsightControllerTest {
     void getTickerSummary_carriesCatalogQuoteCurrency() throws Exception {
         when(marketDataService.getTickerSummary("HDFCBANK.NS")).thenReturn(new TickerSummary(
                 "HDFCBANK.NS", new BigDecimal("730.05"), List.of(new BigDecimal("730.05")), null, null));
-        when(aiInsightService.getSentiment("HDFCBANK.NS")).thenReturn("Neutral.");
+        when(aiInsightService.getSentiment(eq("HDFCBANK.NS"), any())).thenReturn("Neutral.");
 
         mockMvc.perform(get("/api/insights/market-summary/HDFCBANK.NS"))
                 .andExpect(status().isOk())
@@ -209,7 +212,7 @@ class InsightControllerTest {
                 new BigDecimal("175.00"),
                 List.of(new BigDecimal("175.00")), null, null);
         when(marketDataService.getTickerSummary("GOOG")).thenReturn(summary);
-        when(aiInsightService.getSentiment("GOOG"))
+        when(aiInsightService.getSentiment(eq("GOOG"), any()))
                 .thenThrow(new AdvisorUnavailableException("timeout"));
 
         mockMvc.perform(get("/api/insights/market-summary/GOOG"))

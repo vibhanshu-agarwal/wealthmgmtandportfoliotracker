@@ -34,6 +34,7 @@ import java.util.Map;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -78,7 +79,7 @@ class Wave6ResolutionEndToEndTest {
         stubClient = new StubAssetResolutionClient();
 
         // Sentiment: return a short string by default so RESOLVED tests include it
-        when(aiInsightService.getSentiment(anyString())).thenReturn("Neutral outlook.");
+        when(aiInsightService.getSentiment(anyString(), any())).thenReturn("Neutral outlook.");
 
         // Default: no market summary (catalog fallback path)
         when(marketDataService.getMarketSummary()).thenReturn(Collections.emptyMap());

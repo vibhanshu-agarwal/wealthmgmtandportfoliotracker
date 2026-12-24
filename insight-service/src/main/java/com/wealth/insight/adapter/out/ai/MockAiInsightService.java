@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 
 import com.wealth.insight.application.port.out.AiInsightService;
 import com.wealth.insight.domain.SentimentSource;
+import com.wealth.insight.domain.TickerSummary;
 
 /**
  * Default mock adapter — active whenever neither the {@code bedrock} nor the
@@ -18,7 +19,7 @@ import com.wealth.insight.domain.SentimentSource;
 public class MockAiInsightService implements AiInsightService {
 
     @Override
-    public String getSentiment(String ticker) {
+    public String getSentiment(String ticker, TickerSummary summary) {
         return "%s is showing Neutral sentiment. No significant price movement detected.".formatted(ticker);
     }
 

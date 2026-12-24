@@ -36,6 +36,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -117,7 +118,7 @@ class PostDeployVerificationIT {
                 .whenMessage("Apple",     StubAssetResolutionClient.assetQuery("AAPL",        "Apple"))
                 .whenMessage("HDFC Bank", StubAssetResolutionClient.assetQuery("HDFCBANK.NS", "HDFC Bank"));
 
-        when(aiInsightService.getSentiment(anyString())).thenReturn("Neutral outlook.");
+        when(aiInsightService.getSentiment(anyString(), any())).thenReturn("Neutral outlook.");
         when(marketDataService.getMarketSummary()).thenReturn(Collections.emptyMap());
 
         ChatResponseBuilder builder  = new ChatResponseBuilder(catalogService, marketDataService, aiInsightService);

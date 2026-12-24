@@ -1,5 +1,6 @@
 package com.wealth.insight.application.port.out;
 
+import com.wealth.insight.domain.TickerSummary;
 import com.wealth.insight.domain.AdvisorUnavailableException;
 import com.wealth.insight.domain.SentimentSource;
 
@@ -17,10 +18,11 @@ public interface AiInsightService {
      * Returns a 2-sentence sentiment analysis for the given ticker.
      *
      * @param ticker the ticker symbol (e.g., "AAPL")
+     * @param summary the prices and trend to base the sentiment on
      * @return plain-text sentiment summary
      * @throws AdvisorUnavailableException if the LLM is unreachable or returns an empty response
      */
-    String getSentiment(String ticker);
+    String getSentiment(String ticker, TickerSummary summary);
 
     /**
      * The implementation that produces {@link #getSentiment} text. Fixed per implementation, and

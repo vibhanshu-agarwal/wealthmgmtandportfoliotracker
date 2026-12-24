@@ -1,7 +1,7 @@
 package com.wealth.insight.adapter.in.web;
 
-import com.wealth.insight.application.service.InsightSeedService.EvictResult;
-import com.wealth.insight.application.service.InsightSeedService;
+import com.wealth.insight.application.port.in.EvictAnalysis;
+import com.wealth.insight.application.port.in.EvictAnalysis.EvictResult;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -21,10 +21,10 @@ import java.util.UUID;
 @RequestMapping("/api/internal/insight")
 public class InsightSeedController {
 
-    private final InsightSeedService seedService;
+    private final EvictAnalysis evictAnalysis;
 
-    public InsightSeedController(InsightSeedService seedService) {
-        this.seedService = seedService;
+    public InsightSeedController(EvictAnalysis evictAnalysis) {
+        this.evictAnalysis = evictAnalysis;
     }
 
     /** Request body carrying the portfolio whose cache entry should be evicted. */
@@ -42,7 +42,7 @@ public class InsightSeedController {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "portfolioId must be a UUID"));
         }
-        EvictResult result = seedService.evict(request.portfolioId());
+        EvictResult result = evictAnalysis.evict(request.portfolioId());
         return ResponseEntity.ok(Map.of("cacheKeysEvicted", result.cacheKeysEvicted()));
     }
 }

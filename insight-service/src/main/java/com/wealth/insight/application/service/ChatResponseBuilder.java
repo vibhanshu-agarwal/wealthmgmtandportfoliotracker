@@ -1,6 +1,6 @@
 package com.wealth.insight.application.service;
 
-import com.wealth.insight.adapter.in.web.ChatResponse;
+import com.wealth.insight.application.port.in.ChatResponse;
 import com.wealth.insight.application.port.out.AiInsightService;
 import com.wealth.insight.domain.AdvisorUnavailableException;
 import com.wealth.insight.domain.CatalogEntry;
@@ -99,7 +99,7 @@ public class ChatResponseBuilder {
 
         if (summary.trendPercent() != null) {
             // trendPercent is first-to-last over the stored price window, not a 24-hour change
-            // (MarketDataService.calculateTrend); say so (rehearsal defect #5).
+            // (PriceTrend.percent); say so (rehearsal defect #5).
             String sign = summary.trendPercent().signum() >= 0 ? "+" : "";
             int window = summary.priceHistory() == null ? 0 : summary.priceHistory().size();
             sb.append(" with a change of ").append(sign)
@@ -112,7 +112,7 @@ public class ChatResponseBuilder {
         // guess from the text; null when no sentiment text is included.
         SentimentSource sentimentSource = null;
         try {
-            String sentiment = aiInsight.getSentiment(ticker);
+            String sentiment = aiInsight.getSentiment(ticker, summary);
             if (sentiment != null && !sentiment.isBlank()) {
                 sb.append(" ").append(sentiment);
                 sentimentSource = aiInsight.sentimentSource();

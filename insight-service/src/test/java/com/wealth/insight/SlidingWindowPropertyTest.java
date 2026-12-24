@@ -1,6 +1,6 @@
 package com.wealth.insight;
 
-import com.wealth.insight.application.service.MarketDataService;
+import com.wealth.insight.adapter.out.redis.RedisPriceWindowStore;
 import com.wealth.market.events.PriceUpdatedEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
@@ -30,7 +30,7 @@ class SlidingWindowPropertyTest {
     private ValueOperations<String, String> valueOps;
     private ListOperations<String, String> listOps;
     private ZSetOperations<String, String> zSetOps;
-    private MarketDataService service;
+    private RedisPriceWindowStore store;
 
     @SuppressWarnings("unchecked")
     @BeforeEach
@@ -42,11 +42,11 @@ class SlidingWindowPropertyTest {
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
         when(redisTemplate.opsForList()).thenReturn(listOps);
         when(redisTemplate.opsForZSet()).thenReturn(zSetOps);
-        service = new MarketDataService(redisTemplate);
+        store = new RedisPriceWindowStore(redisTemplate);
     }
 
     @RepeatedTest(100)
-    void processUpdate_anySequence_trimsCappedAtWindowSize() {
+    void record_anySequence_trimsCappedAtWindowSize() {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         String ticker = randomTicker(rng);
         int eventCount = rng.nextInt(1, 51);
@@ -54,24 +54,24 @@ class SlidingWindowPropertyTest {
         for (int i = 0; i < eventCount; i++) {
             BigDecimal price = BigDecimal.valueOf(rng.nextDouble(0.01, 10000.0));
             PriceUpdatedEvent event = new PriceUpdatedEvent(ticker, price);
-            service.processUpdate(event);
+            store.record(event);
         }
 
-        // Verify every processUpdate call trimmed to [0, WINDOW_SIZE - 1]
-        String historyKey = MarketDataService.HISTORY_KEY_PREFIX + ticker;
-        verify(listOps, times(eventCount)).trim(eq(historyKey), eq(0L), eq((long) MarketDataService.WINDOW_SIZE - 1));
+        // Verify every record call trimmed to [0, WINDOW_SIZE - 1]
+        String historyKey = RedisPriceWindowStore.HISTORY_KEY_PREFIX + ticker;
+        verify(listOps, times(eventCount)).trim(eq(historyKey), eq(0L), eq((long) RedisPriceWindowStore.WINDOW_SIZE - 1));
     }
 
     @RepeatedTest(100)
-    void processUpdate_anyEvent_pushesNewestAtHead() {
+    void record_anyEvent_pushesNewestAtHead() {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         String ticker = randomTicker(rng);
         BigDecimal price = BigDecimal.valueOf(rng.nextDouble(0.01, 10000.0));
         PriceUpdatedEvent event = new PriceUpdatedEvent(ticker, price);
 
-        service.processUpdate(event);
+        store.record(event);
 
-        String historyKey = MarketDataService.HISTORY_KEY_PREFIX + ticker;
+        String historyKey = RedisPriceWindowStore.HISTORY_KEY_PREFIX + ticker;
         verify(listOps).leftPush(eq(historyKey), eq(price.toPlainString()));
     }
 

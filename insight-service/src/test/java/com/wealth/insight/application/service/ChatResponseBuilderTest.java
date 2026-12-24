@@ -1,6 +1,6 @@
 package com.wealth.insight.application.service;
 
-import com.wealth.insight.adapter.in.web.ChatResponse;
+import com.wealth.insight.application.port.in.ChatResponse;
 import com.wealth.insight.application.port.out.AiInsightService;
 import com.wealth.insight.domain.AdvisorUnavailableException;
 import com.wealth.insight.domain.CatalogEntry;
@@ -19,6 +19,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -92,7 +94,7 @@ class ChatResponseBuilderTest {
                 List.of(new BigDecimal("178.50"), new BigDecimal("175.00")),
                 new BigDecimal("2.00"), null);
         when(marketData.getTickerSummary("AAPL")).thenReturn(summary);
-        when(aiInsight.getSentiment("AAPL")).thenReturn("Bullish sentiment.");
+        when(aiInsight.getSentiment(eq("AAPL"), any())).thenReturn("Bullish sentiment.");
 
         ChatResponse resp = builder.build(ResolutionOutcome.resolved("AAPL", "preflight"));
 
@@ -109,7 +111,7 @@ class ChatResponseBuilderTest {
                 List.of(new BigDecimal("1580.00"), new BigDecimal("1540.00")),
                 new BigDecimal("2.60"), null);
         when(marketData.getTickerSummary("HDFCBANK.NS")).thenReturn(summary);
-        when(aiInsight.getSentiment("HDFCBANK.NS")).thenReturn("Bullish.");
+        when(aiInsight.getSentiment(eq("HDFCBANK.NS"), any())).thenReturn("Bullish.");
 
         ChatResponse resp = builder.build(ResolutionOutcome.resolved("HDFCBANK.NS", "llm"));
 
@@ -125,7 +127,7 @@ class ChatResponseBuilderTest {
                 List.of(new BigDecimal("65000.00"), new BigDecimal("63000.00")),
                 new BigDecimal("3.17"), null);
         when(marketData.getTickerSummary("BTC-USD")).thenReturn(summary);
-        when(aiInsight.getSentiment("BTC-USD")).thenReturn("Bullish.");
+        when(aiInsight.getSentiment(eq("BTC-USD"), any())).thenReturn("Bullish.");
 
         ChatResponse resp = builder.build(ResolutionOutcome.resolved("BTC-USD", "llm"));
 
@@ -140,7 +142,7 @@ class ChatResponseBuilderTest {
                 List.of(new BigDecimal("1.0850"), new BigDecimal("1.0800")),
                 new BigDecimal("0.46"), null);
         when(marketData.getTickerSummary("EURUSD=X")).thenReturn(summary);
-        when(aiInsight.getSentiment("EURUSD=X")).thenReturn("Neutral.");
+        when(aiInsight.getSentiment(eq("EURUSD=X"), any())).thenReturn("Neutral.");
 
         ChatResponse resp = builder.build(ResolutionOutcome.resolved("EURUSD=X", "llm"));
 
@@ -163,7 +165,7 @@ class ChatResponseBuilderTest {
 
         assertThat(resp.response()).contains("AAPL");
         assertThat(resp.response().toLowerCase()).containsAnyOf("no data", "unavailable", "not available");
-        verify(aiInsight, never()).getSentiment(any());
+        verify(aiInsight, never()).getSentiment(any(), any());
     }
 
     // ── RESOLVED — sentiment paths ────────────────────────────────────────────
@@ -174,7 +176,7 @@ class ChatResponseBuilderTest {
         TickerSummary summary = new TickerSummary("AAPL", new BigDecimal("178.50"),
                 List.of(new BigDecimal("178.50")), null, null);
         when(marketData.getTickerSummary("AAPL")).thenReturn(summary);
-        when(aiInsight.getSentiment("AAPL")).thenReturn("Bullish outlook detected.");
+        when(aiInsight.getSentiment(eq("AAPL"), any())).thenReturn("Bullish outlook detected.");
 
         ChatResponse resp = builder.build(ResolutionOutcome.resolved("AAPL", "preflight"));
 
@@ -187,7 +189,7 @@ class ChatResponseBuilderTest {
         TickerSummary summary = new TickerSummary("AAPL", new BigDecimal("178.50"),
                 List.of(new BigDecimal("178.50")), null, null);
         when(marketData.getTickerSummary("AAPL")).thenReturn(summary);
-        when(aiInsight.getSentiment("AAPL")).thenThrow(
+        when(aiInsight.getSentiment(eq("AAPL"), any())).thenThrow(
                 new AdvisorUnavailableException("AI down"));
 
         ChatResponse resp = builder.build(ResolutionOutcome.resolved("AAPL", "preflight"));
@@ -320,7 +322,7 @@ class ChatResponseBuilderTest {
     void build_resolved_statesTheChangeWindow_notA24HourChange() {
         when(catalog.find("AAPL")).thenReturn(Optional.of(AAPL));
         when(marketData.getTickerSummary("AAPL")).thenReturn(tenPriceAaplSummary());
-        when(aiInsight.getSentiment("AAPL")).thenReturn("Sentiment: Neutral.");
+        when(aiInsight.getSentiment(eq("AAPL"), any())).thenReturn("Sentiment: Neutral.");
 
         ChatResponse resp = builder.build(ResolutionOutcome.resolved("AAPL", "preflight"));
 
@@ -333,7 +335,7 @@ class ChatResponseBuilderTest {
     void build_resolved_copiesTheImplementationsDeclaredSource() {
         when(catalog.find("AAPL")).thenReturn(Optional.of(AAPL));
         when(marketData.getTickerSummary("AAPL")).thenReturn(tenPriceAaplSummary());
-        when(aiInsight.getSentiment("AAPL")).thenReturn("Sentiment: Neutral.");
+        when(aiInsight.getSentiment(eq("AAPL"), any())).thenReturn("Sentiment: Neutral.");
         when(aiInsight.sentimentSource()).thenReturn(com.wealth.insight.domain.SentimentSource.AZURE_OPENAI);
 
         ChatResponse resp = builder.build(ResolutionOutcome.resolved("AAPL", "preflight"));
@@ -345,7 +347,7 @@ class ChatResponseBuilderTest {
     void build_resolved_claimsNoSource_whenTheAdvisorIsUnavailable() {
         when(catalog.find("AAPL")).thenReturn(Optional.of(AAPL));
         when(marketData.getTickerSummary("AAPL")).thenReturn(tenPriceAaplSummary());
-        when(aiInsight.getSentiment("AAPL")).thenThrow(new AdvisorUnavailableException("down"));
+        when(aiInsight.getSentiment(eq("AAPL"), any())).thenThrow(new AdvisorUnavailableException("down"));
 
         ChatResponse resp = builder.build(ResolutionOutcome.resolved("AAPL", "preflight"));
 
@@ -357,7 +359,7 @@ class ChatResponseBuilderTest {
     void build_resolved_claimsNoSource_whenNoSentimentTextIsIncluded() {
         when(catalog.find("AAPL")).thenReturn(Optional.of(AAPL));
         when(marketData.getTickerSummary("AAPL")).thenReturn(tenPriceAaplSummary());
-        when(aiInsight.getSentiment("AAPL")).thenReturn("   ");
+        when(aiInsight.getSentiment(eq("AAPL"), any())).thenReturn("   ");
         org.mockito.Mockito.lenient().when(aiInsight.sentimentSource())
                 .thenReturn(com.wealth.insight.domain.SentimentSource.BEDROCK);
 

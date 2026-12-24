@@ -49,7 +49,7 @@ it is not, by itself, evidence that Azure OpenAI failed.
 
 [InsightEventListener](../../insight-service/src/main/java/com/wealth/insight/adapter/in/messaging/InsightEventListener.java)
 consumes Kafka `market-prices`.
-[MarketDataService](../../insight-service/src/main/java/com/wealth/insight/application/service/MarketDataService.java)
+[RedisPriceWindowStore](../../insight-service/src/main/java/com/wealth/insight/adapter/out/redis/RedisPriceWindowStore.java)
 maintains:
 
 | Redis key | Purpose |

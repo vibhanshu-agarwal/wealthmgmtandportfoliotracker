@@ -3,7 +3,7 @@ package com.wealth.insight.domain;
 /**
  * Thrown when the AI advisor service is unreachable or returns an unparseable response.
  *
- * <p>The {@link com.wealth.insight.adapter.in.web.GlobalExceptionHandler} maps this to HTTP 503
+ * <p>The {@code GlobalExceptionHandler} maps this to HTTP 503
  * with {@code "retryable": true}.
  */
 public class AdvisorUnavailableException extends RuntimeException {

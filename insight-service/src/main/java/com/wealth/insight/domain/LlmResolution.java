@@ -1,7 +1,6 @@
 package com.wealth.insight.domain;
 
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.util.List;
 
@@ -12,9 +11,6 @@ import java.util.List;
  * and must be treated as untrusted input. {@code ChatResolutionService} validates
  * all proposed tickers against the catalog before any Redis lookup
  * (design Property 1: catalog-bounded resolution).
- *
- * <p>Uses {@code @JsonIgnoreProperties(ignoreUnknown = true)} so that future
- * LLM output fields do not break deserialization.
  *
  * @param intent               the LLM's best guess at the user's {@link Intent};
  *                             may be null if the LLM response was malformed — treated
@@ -32,7 +28,6 @@ import java.util.List;
  *                             was needed; used only for logging, never shown to the user
  *                             verbatim (prompt-injection resistance)
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record LlmResolution(
         Intent intent,
         List<String> entities,

@@ -7,8 +7,8 @@ import com.wealth.insight.domain.CatalogEntry;
 import com.wealth.insight.domain.CompactCatalog;
 import com.wealth.insight.application.service.TickerCatalogService;
 import com.wealth.insight.application.service.ChatResponseBuilder;
-import com.wealth.insight.adapter.in.web.ChatRequest;
-import com.wealth.insight.adapter.in.web.ChatResponse;
+import com.wealth.insight.application.port.in.ChatRequest;
+import com.wealth.insight.application.port.in.ChatResponse;
 import com.wealth.insight.domain.TickerSummary;
 import com.wealth.insight.domain.Intent;
 import com.wealth.insight.domain.LlmResolution;
@@ -240,7 +240,7 @@ class CorrectnessPropertyTest {
         assertThat(resp.response().toLowerCase())
                 .containsAnyOf("no data", "unavailable", "not available", "not actively");
         // aiInsight must NOT be queried — there is no price to anchor sentiment
-        verify(aiInsight, never()).getSentiment(anyString());
+        verify(aiInsight, never()).getSentiment(anyString(), any());
     }
 
     // ═══════════════════════════════════════════════════════════════════════════════

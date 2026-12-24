@@ -1,7 +1,7 @@
 package com.wealth.insight.adapter.out.ai;
 
-import com.wealth.insight.adapter.in.web.ChatRequest;
-import com.wealth.insight.adapter.in.web.ChatResponse;
+import com.wealth.insight.application.port.in.ChatRequest;
+import com.wealth.insight.application.port.in.ChatResponse;
 import com.wealth.insight.application.port.out.AiInsightService;
 import com.wealth.insight.application.service.ChatResolutionService;
 import com.wealth.insight.application.service.ChatResponseBuilder;
@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -48,7 +50,7 @@ class MockProfileAiParityTest {
         runner.run(ctx -> {
             assertThat(ctx).doesNotHaveBean(ChatModel.class);
             assertThat(ctx.getBean(AiInsightService.class)).isInstanceOf(MockAiInsightService.class);
-            assertThat(ctx.getBean(MockAiInsightService.class).getSentiment("AAPL"))
+            assertThat(ctx.getBean(MockAiInsightService.class).getSentiment("AAPL", null))
                     .contains("AAPL")
                     .contains("Neutral");
         });
@@ -67,7 +69,7 @@ class MockProfileAiParityTest {
         when(marketData.getMarketSummary()).thenReturn(Map.of());
 
         AiInsightService aiInsight = mock(AiInsightService.class);
-        when(aiInsight.getSentiment("AAPL"))
+        when(aiInsight.getSentiment(eq("AAPL"), any()))
                 .thenThrow(new AdvisorUnavailableException("AI down"));
 
         TickerCatalogService catalog = mock(TickerCatalogService.class);
