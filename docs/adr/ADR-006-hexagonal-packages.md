@@ -25,7 +25,7 @@ com.wealth.<service>
 └── config                 wires the parts together
 ```
 
-`HexagonalArchitectureTest`, an ArchUnit test, fails the build when a layer uses something it must not. `market-data-service` and `insight-service` have all their ports and that test. `portfolio-service` gets them in the next pull request. Until then its layout is only a convention: it has one outbound port (`FxRateProvider`) and no inbound ones, and several use cases still call database classes directly.
+`HexagonalArchitectureTest`, an ArchUnit test, fails the build when a layer uses something it must not. Each of the three services has its own.
 
 ## 3. Why
 
@@ -33,7 +33,7 @@ com.wealth.<service>
 
 **Why is `api-gateway` different?** It has no business domain. It authenticates, limits, filters and routes. It is grouped by feature (`auth`, `security`, `ratelimit`, `presence`, `demo`), because empty `domain` and `port` packages would explain nothing.
 
-**Why do JPA entities stay in `adapter.out.persistence`?** Their shape follows the tables, and Hibernate needs them mutable. The ports will hand plain records to the application layer, so no lazy loading or accidental update can leak into a rule. The cost is some mapping code.
+**Why do JPA entities stay in `adapter.out.persistence`?** Their shape follows the tables, and Hibernate needs them mutable. The ports hand plain records to the application layer, so no lazy loading or accidental update can leak into a rule. The cost is some mapping code.
 
 **Why may `application` use `@Service` and `@Transactional`?** A use case decides what belongs in one transaction. Hiding that behind a home-made interface would add code and make it harder to see. The ArchUnit test allows only a short list of Spring packages. Web, data, Kafka and Redis classes are not on it.
 

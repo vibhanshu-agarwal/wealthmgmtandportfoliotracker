@@ -84,7 +84,8 @@ Canceling the draft sends no composition write.
 uses the shared transactional
 [HoldingReplacementService](../../portfolio-service/src/main/java/com/wealth/portfolio/application/service/composition/HoldingReplacementService.java).
 It checks optimistic version, validates quantity/catalog/lifecycle rules and replaces holdings
-while preserving portfolio identity. Version conflict returns 409 with `currentVersion`;
+while preserving portfolio identity. The database steps are in
+[JpaPortfolioStore](../../portfolio-service/src/main/java/com/wealth/portfolio/adapter/out/persistence/JpaPortfolioStore.java), behind the `PortfolioStore` port. Version conflict returns 409 with `currentVersion`;
 invalid intent returns a contract error without a partial save. No-portfolio creation requires
 `expectedVersion=0`; existing portfolios require their observed version. Responses are 200 for
 existing state or 201 for creation, with the persisted version and holdings.
@@ -108,7 +109,9 @@ The [gateway guide](api-gateway-service-e2e.md) explains the additional reset au
 [PortfolioService](../../portfolio-service/src/main/java/com/wealth/portfolio/application/service/PortfolioService.java)
 computes summary/freshness from PostgreSQL latest-price rows.
 [PortfolioAnalyticsService](../../portfolio-service/src/main/java/com/wealth/portfolio/application/service/PortfolioAnalyticsService.java)
-uses a CTE/UNION query for holdings, reference prices and daily history, then applies FX:
+uses a CTE/UNION query for holdings, reference prices and daily history, then applies FX.
+The SQL of both is in
+[JdbcValuationStore](../../portfolio-service/src/main/java/com/wealth/portfolio/adapter/out/persistence/JdbcValuationStore.java):
 
 - Price/value/P&L fields can be null when prices, FX or cost basis are unavailable; unavailable
   is not zero. Coverage and partial flags qualify aggregates.
@@ -153,7 +156,8 @@ question; unknown-currency and analytics-unavailable cases are not newly live-ve
 ## 6. Kafka price projection
 
 [MarketPriceProjectionService](../../portfolio-service/src/main/java/com/wealth/portfolio/application/service/MarketPriceProjectionService.java)
-transactionally writes `market_prices` and `market_price_history`:
+transactionally writes `market_prices` and `market_price_history` through
+[JdbcPriceProjectionStore](../../portfolio-service/src/main/java/com/wealth/portfolio/adapter/out/persistence/JdbcPriceProjectionStore.java):
 
 - Latest tuples include price, quote currency and observation time; newer observations replace
   older latest rows. Equal-time identical payloads are idempotent; conflicts are rejected.
