@@ -11,7 +11,8 @@ jobs:
     name: Run AWS Synthetic Suite
     # Only run when explicitly deploying to AWS
     if: vars.CLOUD_PROVIDER == 'aws'
-    runs-on: ubuntu-latest
+    # Playwright 1.59 cannot install Chromium on Ubuntu 26.04, the new ubuntu-latest.
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
@@ -106,7 +107,8 @@ jobs:
     name: Run Azure Synthetic Suite
     # Only run when explicitly deploying to Azure
     if: vars.CLOUD_PROVIDER == 'azure'
-    runs-on: ubuntu-latest
+    # Playwright 1.59 cannot install Chromium on Ubuntu 26.04, the new ubuntu-latest.
+    runs-on: ubuntu-24.04
     env:
       # Azure split-domain (post-DNS-cutover): SWA frontend at the apex domain,
       # API gateway at the api. subdomain. Seed + Playwright global-setup must
