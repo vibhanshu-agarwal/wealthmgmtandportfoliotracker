@@ -35,7 +35,7 @@ the gateway. Internal ingress is not an application-level authorization guarante
 
 ## 2. Authentication and controller requests
 
-[AuthController](../../api-gateway/src/main/java/com/wealth/gateway/AuthController.java) owns login
+[AuthController](../../api-gateway/src/main/java/com/wealth/gateway/auth/AuthController.java) owns login
 and signup. JDBC/password work is delegated off the reactive event loop.
 
 - Login verifies bcrypt credentials. Invalid credentials have a uniform 401 response; the service
@@ -46,19 +46,19 @@ and signup. JDBC/password work is delegated off the reactive event loop.
   Invalid fields produce 400, duplicate email 409, and provisioning failure 503.
 - Auth beans depend on datasource configuration. The fallback configuration fails auth closed
   when the credential store is not configured; this does not make downstream routes disappear.
-- [JwtSigner](../../api-gateway/src/main/java/com/wealth/gateway/JwtSigner.java) issues HS256 JWTs
+- [JwtSigner](../../api-gateway/src/main/java/com/wealth/gateway/auth/JwtSigner.java) issues HS256 JWTs
   with `sub`, `email`, `name`, `ro`, `jti`, issue time and a one-hour expiry.
-  [JwtDecoderConfig](../../api-gateway/src/main/java/com/wealth/gateway/JwtDecoderConfig.java)
+  [JwtDecoderConfig](../../api-gateway/src/main/java/com/wealth/gateway/security/JwtDecoderConfig.java)
   uses the shared secret (at least 32 UTF-8 bytes). The current path is not external-JWK login.
 - Successful showcase login may invoke the bounded
-  [DemoLoginResetOrchestrator](../../api-gateway/src/main/java/com/wealth/gateway/DemoLoginResetOrchestrator.java):
+  [DemoLoginResetOrchestrator](../../api-gateway/src/main/java/com/wealth/gateway/demo/DemoLoginResetOrchestrator.java):
   eligibility observation precedes a versioned reset; optional reset failure does not fail login.
   The login response waits for that optional flow to finish or time out: the default overall
   bound is 60 seconds, including observation/reset. Do not assume every login resets the portfolio.
 - Client logout clears the local session; it does **not** revoke an already issued JWT.
   Post-logout token acceptance remains a recorded, accepted demo limitation.
 
-[SecurityConfig](../../api-gateway/src/main/java/com/wealth/gateway/SecurityConfig.java) permits
+[SecurityConfig](../../api-gateway/src/main/java/com/wealth/gateway/security/SecurityConfig.java) permits
 auth, actuator health, the three service health routes and `/api/internal/**`. Other API requests
 require authentication; non-health actuator paths are denied even to authenticated users.
 [PresenceController](../../api-gateway/src/main/java/com/wealth/gateway/presence/PresenceController.java)
@@ -71,19 +71,19 @@ Spring Security and the auth throttle are **WebFilters**. The following are Gate
 PresenceController or actuator handlers. Their order numbers do not place them ahead of the
 Spring Security WebFilter chain.
 
-1. [CloudFrontOriginVerifyFilter](../../api-gateway/src/main/java/com/wealth/gateway/CloudFrontOriginVerifyFilter.java),
+1. [CloudFrontOriginVerifyFilter](../../api-gateway/src/main/java/com/wealth/gateway/security/CloudFrontOriginVerifyFilter.java),
    order `HIGHEST_PRECEDENCE`: when the origin secret is required, checks and strips
    `X-Origin-Verify` on routed requests; internal paths bypass it. Azure's configured path does
    not require this CloudFront secret. CORS is a browser policy, **not** caller authentication.
-2. [JwtAuthenticationFilter](../../api-gateway/src/main/java/com/wealth/gateway/JwtAuthenticationFilter.java),
+2. [JwtAuthenticationFilter](../../api-gateway/src/main/java/com/wealth/gateway/security/JwtAuthenticationFilter.java),
    order `+2`: strips caller-supplied `X-User-Id`, then injects the validated JWT subject on
    protected routes. Public health/internal routes are stripped but receive no injected identity.
    Downstream services trust this boundary rather than revalidating the browser JWT.
-3. [ReadOnlyEnforcementFilter](../../api-gateway/src/main/java/com/wealth/gateway/ReadOnlyEnforcementFilter.java),
+3. [ReadOnlyEnforcementFilter](../../api-gateway/src/main/java/com/wealth/gateway/security/ReadOnlyEnforcementFilter.java),
    order `+3`: blocks protected portfolio/market mutating methods for `ro=true`, **except**
    the exact B2 pairs `PUT /api/portfolio/holdings` and `PUT /api/portfolio/demo-reset`.
    AI routes remain usable. The claim is not a blanket prohibition on all writes.
-4. [DemoResetAuthorizationFilter](../../api-gateway/src/main/java/com/wealth/gateway/DemoResetAuthorizationFilter.java),
+4. [DemoResetAuthorizationFilter](../../api-gateway/src/main/java/com/wealth/gateway/demo/DemoResetAuthorizationFilter.java),
    order `+4`: manual reset additionally requires the showcase subject and the selected
    `demo-reset-manual` route. It removes browser Authorization/user-ID headers and injects the
    downstream internal API key; that key is not returned to the browser. The **response** carries
@@ -105,7 +105,7 @@ as recorded in the CLOSED
 
 ## 4. Throttling and failure behavior
 
-[GatewayRateLimitConfig](../../api-gateway/src/main/java/com/wealth/gateway/GatewayRateLimitConfig.java)
+[GatewayRateLimitConfig](../../api-gateway/src/main/java/com/wealth/gateway/ratelimit/GatewayRateLimitConfig.java)
 declares prod token buckets:
 
 | Bucket | Wiring | Configured sustained rate / burst |
@@ -114,7 +114,7 @@ declares prod token buckets:
 | Strict | Insights and chat routes | About 10 requests/min; burst 5 |
 | Auth | Shared login/signup route ID in `AuthRateLimitFilter` | About 5 requests/min; burst 5 |
 
-[AuthRateLimitFilter](../../api-gateway/src/main/java/com/wealth/gateway/AuthRateLimitFilter.java)
+[AuthRateLimitFilter](../../api-gateway/src/main/java/com/wealth/gateway/ratelimit/AuthRateLimitFilter.java)
 is a prod WebFilter (order `HIGHEST_PRECEDENCE+1`), explicitly qualified to the auth limiter.
 It charges POST login/signup, not CORS preflights; it keys by trusted-hop IP. Authenticated routed
 requests use the JWT subject. The right-most-XFF strategy assumes the configured trusted ingress;

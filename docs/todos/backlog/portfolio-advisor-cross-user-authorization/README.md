@@ -17,7 +17,7 @@ broader security certification. The old handler's Azure exploitability remains u
 
 At the audited baseline (before removal), the gateway requires a valid login for
 `GET /api/insights/{userId}/analyze`, including the restricted
-showcase login. However, [InsightController](../../../../insight-service/src/main/java/com/wealth/insight/InsightController.java)
+showcase login. However, [InsightController](../../../../insight-service/src/main/java/com/wealth/insight/adapter/in/web/InsightController.java)
 uses the caller-selected path ID and the former `InsightService` (deleted from current source by #332)
 forwards it as `X-User-Id` to `GET /api/portfolio`. Neither compares it with the authenticated
 subject injected by the gateway. Portfolio-service trusts that service header.

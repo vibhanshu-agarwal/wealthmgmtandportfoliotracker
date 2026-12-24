@@ -84,6 +84,10 @@ The system is divided into distinct business domains, each owning its top-level 
 
 Identity is handled at the edge: the `api-gateway` owns login and self-service signup, verifies bcrypt-hashed credentials against PostgreSQL, mints the HS256 JWT, and validates it on protected subsequent requests before routing — there is no separate user-management service. The showcase's `ro` claim restricts writes through `ReadOnlyEnforcementFilter`, with explicit exceptions for holdings replacement and its own portfolio reset; it is not a blanket ban on saving.
 
+### 🧭 Hexagonal Packages
+
+`portfolio-service`, `market-data-service` and `insight-service` share one layout: `domain` holds the business rules, `application` the use cases and their ports, `adapter.in` the controllers, Kafka listeners and jobs, and `adapter.out` the databases, caches and external clients. The gateway has no business domain, so it is grouped by feature. [ADR-006](docs/adr/ADR-006-hexagonal-packages.md) explains the choices.
+
 ### 🛡️ Enforcing Boundaries
 
 Now that the domains are physically separated, boundaries are enforced structurally rather than by in-process module verification:

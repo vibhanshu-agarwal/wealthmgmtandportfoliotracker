@@ -54,19 +54,19 @@ owner-authorized docs PR merges. The remaining sections preserve the original ga
 
 ## Original gap and coverage on main through #330
 
-[JwtAuthenticationFilter](../../../../api-gateway/src/main/java/com/wealth/gateway/JwtAuthenticationFilter.java)
+[JwtAuthenticationFilter](../../../../api-gateway/src/main/java/com/wealth/gateway/security/JwtAuthenticationFilter.java)
 removes caller `X-User-Id` headers on protected and permit-all routed paths, and sets the verified
 JWT subject on protected paths. This behavior is present in source.
 
 The "Spoofing Prevention" cases in
-[JwtFilterIntegrationTest](../../../../api-gateway/src/test/java/com/wealth/gateway/JwtFilterIntegrationTest.java)
+[JwtFilterIntegrationTest](../../../../api-gateway/src/test/java/com/wealth/gateway/security/JwtFilterIntegrationTest.java)
 send a spoofed header, but route to an absent upstream and only assert a non-401 status. That
 does not inspect the forwarded identity or prove the spoofed value was removed. Similar
-[preservation cases](../../../../api-gateway/src/test/java/com/wealth/gateway/CorsAndAuthPreservationPropertyTest.java)
+[preservation cases](../../../../api-gateway/src/test/java/com/wealth/gateway/security/CorsAndAuthPreservationPropertyTest.java)
 also assert status rather than downstream headers.
 
 There **is** an injection assertion in
-[JwtAuthenticationFilterChainTest](../../../../api-gateway/src/test/java/com/wealth/gateway/JwtAuthenticationFilterChainTest.java):
+[JwtAuthenticationFilterChainTest](../../../../api-gateway/src/test/java/com/wealth/gateway/security/JwtAuthenticationFilterChainTest.java):
 it captures the forwarded user ID and checks the subject, but supplies no spoofed input. Do not
 rewrite this gap as "no user-ID injection test" or as a live identity-spoofing exploit.
 Reset-specific header tests are separate from this general filter's routed-path contract.

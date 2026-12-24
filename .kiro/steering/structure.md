@@ -17,26 +17,33 @@ wealthmgmtandportfoliotracker/
 └── settings.gradle       # Module declarations
 ```
 
-## Backend Service Layout (consistent across all services)
+## Backend Service Layout
+
+`portfolio-service`, `market-data-service` and `insight-service` use hexagonal packages. The reasons are in [ADR-006](../../docs/adr/ADR-006-hexagonal-packages.md).
 
 ```
 {service}/
-├── src/main/java/com/wealth/{domain}/
-│   ├── {Domain}Application.java      # Spring Boot entry point
-│   ├── {Entity}.java                 # JPA/MongoDB entity
-│   ├── {Entity}Repository.java       # Spring Data repository
-│   ├── {Domain}Service.java          # Business logic
-│   ├── {Domain}Controller.java       # REST controller
-│   └── dto/                          # Request/response DTOs
+├── src/main/java/com/wealth/{Service}Application.java   # Spring Boot entry point
+├── src/main/java/com/wealth/{service}/
+│   ├── domain/                       # Business rules and values, plain Java
+│   ├── application/
+│   │   ├── port/in/                  # What the service offers
+│   │   ├── port/out/                 # What the service needs from outside
+│   │   └── service/                  # Use cases
+│   ├── adapter/
+│   │   ├── in/{web,messaging,job}/   # Controllers, Kafka listeners, jobs
+│   │   └── out/{persistence,...}/    # Databases, caches, AI and FX clients
+│   └── config/                       # Wires the parts together
 ├── src/main/resources/
 │   └── application.yml
-├── src/test/java/...
+├── src/test/java/...                 # A test sits in the package of the class it tests
 ├── build.gradle
 └── Dockerfile
 ```
 
+- `api-gateway` has no business domain, so it is grouped by feature: `auth`, `security`, `ratelimit`, `presence`, `demo`, `config`
 - Package root: `com.wealth`
-- Each service owns its domain package (e.g. `com.wealth.portfolio`, `com.wealth.market`)
+- Each service owns its package (e.g. `com.wealth.portfolio`, `com.wealth.market`)
 - Shared contracts live in `common-dto` and are referenced via `implementation project(':common-dto')`
 
 ## Frontend Layout

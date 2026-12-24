@@ -53,12 +53,12 @@ There is no public PortfolioController POST that creates portfolios or increment
 holdings. Gateway signup transactionally creates an empty portfolio. The composition operation
 also has an explicitly versioned no-portfolio creation case.
 
-Sources: [controllers](../../portfolio-service/src/main/java/com/wealth/portfolio/PortfolioController.java),
-[composition](../../portfolio-service/src/main/java/com/wealth/portfolio/composition/CompositionController.java),
-[catalog](../../portfolio-service/src/main/java/com/wealth/portfolio/AssetCatalogController.java),
-[FX rates](../../portfolio-service/src/main/java/com/wealth/portfolio/FxRatesController.java).
+Sources: [controllers](../../portfolio-service/src/main/java/com/wealth/portfolio/adapter/in/web/PortfolioController.java),
+[composition](../../portfolio-service/src/main/java/com/wealth/portfolio/adapter/in/web/composition/CompositionController.java),
+[catalog](../../portfolio-service/src/main/java/com/wealth/portfolio/adapter/in/web/AssetCatalogController.java),
+[FX rates](../../portfolio-service/src/main/java/com/wealth/portfolio/adapter/in/web/FxRatesController.java).
 
-The [exception mapper](../../portfolio-service/src/main/java/com/wealth/portfolio/GlobalExceptionHandler.java)
+The [exception mapper](../../portfolio-service/src/main/java/com/wealth/portfolio/adapter/in/web/GlobalExceptionHandler.java)
 distinguishes these common outcomes (not an exhaustive HTTP/error map):
 
 | Status | Meaning |
@@ -80,9 +80,9 @@ Quantities are decimal **strings** on the write wire, not floating-point JSON nu
 Removing a ticker from the desired set removes that holding; an empty set is an empty portfolio.
 Canceling the draft sends no composition write.
 
-[CompositionWriteService](../../portfolio-service/src/main/java/com/wealth/portfolio/composition/CompositionWriteService.java)
+[CompositionWriteService](../../portfolio-service/src/main/java/com/wealth/portfolio/application/service/composition/CompositionWriteService.java)
 uses the shared transactional
-[HoldingReplacementService](../../portfolio-service/src/main/java/com/wealth/portfolio/composition/HoldingReplacementService.java).
+[HoldingReplacementService](../../portfolio-service/src/main/java/com/wealth/portfolio/application/service/composition/HoldingReplacementService.java).
 It checks optimistic version, validates quantity/catalog/lifecycle rules and replaces holdings
 while preserving portfolio identity. Version conflict returns 409 with `currentVersion`;
 invalid intent returns a contract error without a partial save. No-portfolio creation requires
@@ -90,12 +90,12 @@ invalid intent returns a contract error without a partial save. No-portfolio cre
 existing state or 201 for creation, with the persisted version and holdings.
 An identical complete tuple set is a no-op and retains the version; a real change advances it.
 
-The [response DTO](../../portfolio-service/src/main/java/com/wealth/portfolio/PortfolioResponse.java)
+The [response DTO](../../portfolio-service/src/main/java/com/wealth/portfolio/adapter/in/web/PortfolioResponse.java)
 serializes quantities with the plain-string serializer. The frontend reconciles from that
 response and invalidates relevant reads; it does not declare the submitted draft to be truth
 before persistence succeeds. Conflict handling does not silently retry with a fresh version.
 
-New holdings use [add-time cost basis](../../portfolio-service/src/main/java/com/wealth/portfolio/composition/AddTimeCostBasisCapturer.java)
+New holdings use [add-time cost basis](../../portfolio-service/src/main/java/com/wealth/portfolio/application/service/composition/AddTimeCostBasisCapturer.java)
 from a positive stored price when available; otherwise basis is unavailable. This is a demo
 valuation anchor, not execution-price accounting or a transaction ledger.
 
@@ -105,9 +105,9 @@ The [gateway guide](api-gateway-service-e2e.md) explains the additional reset au
 
 ## 4. Analytics, chart and partial data
 
-[PortfolioService](../../portfolio-service/src/main/java/com/wealth/portfolio/PortfolioService.java)
+[PortfolioService](../../portfolio-service/src/main/java/com/wealth/portfolio/application/service/PortfolioService.java)
 computes summary/freshness from PostgreSQL latest-price rows.
-[PortfolioAnalyticsService](../../portfolio-service/src/main/java/com/wealth/portfolio/PortfolioAnalyticsService.java)
+[PortfolioAnalyticsService](../../portfolio-service/src/main/java/com/wealth/portfolio/application/service/PortfolioAnalyticsService.java)
 uses a CTE/UNION query for holdings, reference prices and daily history, then applies FX:
 
 - Price/value/P&L fields can be null when prices, FX or cost basis are unavailable; unavailable
@@ -124,20 +124,20 @@ uses a CTE/UNION query for holdings, reference prices and daily history, then ap
   its separate client fallback also generates a display series. A visible chart alone is not
   proof that real complete historical analytics were returned.
 
-The [analytics cache](../../portfolio-service/src/main/java/com/wealth/portfolio/CacheConfig.java)
+The [analytics cache](../../portfolio-service/src/main/java/com/wealth/portfolio/config/CacheConfig.java)
 is per-user: Caffeine on Azure/local and Redis on AWS, with 30-second expiry. Immediate
 server-side eviction after a composition write is not established; the accepted cache-staleness
 finding remains open. Sharpe/Sortino analysis is deferred in
 [enhancements v5](../../roadmap_enhancements_v5.md), not an existing metric.
 
-[AssetPriceFreshness](../../portfolio-service/src/main/java/com/wealth/portfolio/freshness/AssetPriceFreshness.java)
+[AssetPriceFreshness](../../portfolio-service/src/main/java/com/wealth/portfolio/domain/AssetPriceFreshness.java)
 returns MISSING for absent price rows, UNKNOWN for absent observation time, and STALE only when
 age **exceeds** the configured threshold (default 50 hours). Exactly 50 hours is still fresh.
 Reading freshness does not fetch a new market price.
 
 ## 5. FX conversion and Edit Holdings estimates
 
-Despite its name, [EcbFxRateProvider](../../portfolio-service/src/main/java/com/wealth/portfolio/fx/EcbFxRateProvider.java)
+Despite its name, [EcbFxRateProvider](../../portfolio-service/src/main/java/com/wealth/portfolio/adapter/out/fx/EcbFxRateProvider.java)
 uses the configured `open.er-api.com` USD-rate map on Azure/AWS, **not the ECB endpoint**.
 It derives cross-rates from a cached bulk response. The local profile uses `StaticFxRateProvider`.
 The Azure profile sets 06:00 cache eviction; the Spring scheduler has no explicit timezone.
@@ -152,7 +152,7 @@ question; unknown-currency and analytics-unavailable cases are not newly live-ve
 
 ## 6. Kafka price projection
 
-[MarketPriceProjectionService](../../portfolio-service/src/main/java/com/wealth/portfolio/MarketPriceProjectionService.java)
+[MarketPriceProjectionService](../../portfolio-service/src/main/java/com/wealth/portfolio/application/service/MarketPriceProjectionService.java)
 transactionally writes `market_prices` and `market_price_history`:
 
 - Latest tuples include price, quote currency and observation time; newer observations replace
@@ -169,7 +169,7 @@ lookup. Event tracing is enabled, but delivery/lag is not rechecked by this docu
 
 ## 7. Reset is a holdings operation, not market-history generation
 
-[DemoResetService](../../portfolio-service/src/main/java/com/wealth/portfolio/demo/DemoResetService.java)
+[DemoResetService](../../portfolio-service/src/main/java/com/wealth/portfolio/application/service/demo/DemoResetService.java)
 targets the fixed showcase identity with the shared versioned replacement primitive and
 golden-state tuples. It preserves portfolio identity and advances the version only if the tuple
 set changes (an already identical reset is a no-op). The public bridge

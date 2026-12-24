@@ -158,8 +158,8 @@ fails the Job (exit 1, no ACA Job retry) after Mongo writes, which are not rolle
 documents have null quote currency; manual HTTP writes do not wait for a Kafka acknowledgment.
 
 The separate manual-only `market-data-repair-job` selects
-[MarketDataRepairJobRunner](../../market-data-service/src/main/java/com/wealth/market/MarketDataRepairJobRunner.java)
-and [MongoMmNsRepairService](../../market-data-service/src/main/java/com/wealth/market/repair/MongoMmNsRepairService.java)
+[MarketDataRepairJobRunner](../../market-data-service/src/main/java/com/wealth/market/adapter/in/job/MarketDataRepairJobRunner.java)
+and [MongoMmNsRepairService](../../market-data-service/src/main/java/com/wealth/market/adapter/out/persistence/MongoMmNsRepairService.java)
 for the fenced legacy `MM.NS` to `M&M.NS` Mongo repair. Terraform enables the repair property,
 omits the refresh-runner property, sets one replica/completion, a 300-second timeout and no Job
 retry. It is not a scheduled refresh, general price editor or newly approved repair execution.
