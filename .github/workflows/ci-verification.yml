@@ -209,7 +209,8 @@ jobs:
         run: ./actionlint -shellcheck= .github/workflows/deploy.yml .github/workflows/deploy-azure.yml .github/workflows/deploy-azure-frontend.yml .github/workflows/deploy-aws.yml .github/workflows/ci-verification.yml .github/workflows/terraform-azure.yml .github/workflows/master-plan-status-propagation.yml .github/workflows/synthetic-monitoring.yml
 
   sanitizer-canary:
-    runs-on: ubuntu-latest
+    # Playwright 1.59 cannot install Chromium on Ubuntu 26.04, the new ubuntu-latest.
+    runs-on: ubuntu-24.04
     needs: static-guard
     steps:
       - uses: actions/checkout@v4
@@ -532,7 +533,8 @@ jobs:
   #         Playwright E2E, and publish to GHCR
   # ──────────────────────────────────────────────
   docker-build-verify:
-    runs-on: ubuntu-latest
+    # Playwright 1.59 cannot install Chromium on Ubuntu 26.04, the new ubuntu-latest.
+    runs-on: ubuntu-24.04
     needs: pact-consumer
     timeout-minutes: 45
     env:

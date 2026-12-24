@@ -8,7 +8,7 @@ owner decisions. An unmerged branch copy is a candidate; this reconciliation is 
 its independently reviewed, owner-authorized carrying PR merges into `main`. It grants no live
 access, implementation, deployment or cleanup authority.
 
-This v5 supersedes [v4](roadmap_enhancements_v4.md) for current roadmap interpretation, not for
+This v5 supersedes [v4](docs/archive/roadmap_enhancements_v4.md) for current roadmap interpretation, not for
 historical evidence. v1–v4 remain unchanged historical snapshots; v5 is the current planning queue.
 
 The project is a portfolio/demo application. Feature development is intended to pause for months
