@@ -1,9 +1,9 @@
 package com.wealth.portfolio.adapter.in.web;
 
+import com.wealth.portfolio.application.port.in.GetPortfolioVersion;
 import com.wealth.catalog.CatalogEntry;
 import com.wealth.catalog.LifecycleStatus;
 import com.wealth.catalog.SupportedCatalog;
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,7 +38,7 @@ class AssetCatalogControllerTest {
     void setUp() {
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new AssetCatalogController(catalog))
-                .setControllerAdvice(new GlobalExceptionHandler(mock(PortfolioRepository.class)))
+                .setControllerAdvice(new GlobalExceptionHandler(mock(GetPortfolioVersion.class)))
                 .build();
     }
 

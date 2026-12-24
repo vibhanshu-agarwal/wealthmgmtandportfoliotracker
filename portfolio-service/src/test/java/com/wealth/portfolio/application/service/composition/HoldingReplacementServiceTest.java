@@ -1,5 +1,8 @@
 package com.wealth.portfolio.application.service.composition;
 
+import java.util.Optional;
+import com.wealth.portfolio.adapter.out.persistence.UserRepository;
+import com.wealth.portfolio.adapter.out.persistence.JpaPortfolioStore;
 import com.wealth.catalog.SupportedCatalog;
 import com.wealth.portfolio.adapter.out.persistence.Portfolio;
 import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
@@ -19,6 +22,8 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -70,11 +75,13 @@ class HoldingReplacementServiceTest {
     void setUp() {
         service =
                 new HoldingReplacementService(
-                        portfolioRepository,
-                        catalogValidator,
-                        jdbcTemplate,
-                        entityManager,
-                        clock);
+                        new JpaPortfolioStore(
+                                portfolioRepository,
+                                mock(UserRepository.class),
+                                jdbcTemplate,
+                                entityManager,
+                                clock),
+                        catalogValidator);
         compositionPreparer = new CompositionTuplePreparer(costBasisCapturer);
         SupportedCatalog catalog = SupportedCatalog.load();
         seedRegistry = new SeedTickerRegistry(catalog, catalog.seedView());
@@ -93,6 +100,7 @@ class HoldingReplacementServiceTest {
             boolean expectNoOp) {
         Portfolio portfolio = presentPortfolio(5L);
         when(portfolioRepository.findByUserId("u1")).thenReturn(List.of(portfolio));
+        lenient().when(portfolioRepository.findById(any())).thenReturn(Optional.of(portfolio));
 
         TuplePreparer realWriter =
                 mode == WriterMode.COMPOSITION ? compositionPreparer : goldenPreparer;
@@ -193,6 +201,7 @@ class HoldingReplacementServiceTest {
     void staleInvalidSemanticDoesNotReachRealPreparer(WriterMode mode) {
         Portfolio portfolio = presentPortfolio(5L);
         when(portfolioRepository.findByUserId("u1")).thenReturn(List.of(portfolio));
+        lenient().when(portfolioRepository.findById(any())).thenReturn(Optional.of(portfolio));
 
         AtomicInteger materialiseCalls = new AtomicInteger();
         TuplePreparer writer =
@@ -355,6 +364,7 @@ class HoldingReplacementServiceTest {
     void versionMismatchOutranksSemanticAndCatalogFailures() {
         Portfolio portfolio = presentPortfolio(3L);
         when(portfolioRepository.findByUserId("u1")).thenReturn(List.of(portfolio));
+        lenient().when(portfolioRepository.findById(any())).thenReturn(Optional.of(portfolio));
 
         assertThatThrownBy(
                         () ->
@@ -380,6 +390,7 @@ class HoldingReplacementServiceTest {
     void quantityOutOfDomainAggregatesBeforeDuplicateCheck() {
         Portfolio portfolio = presentPortfolio(0L);
         when(portfolioRepository.findByUserId("u1")).thenReturn(List.of(portfolio));
+        lenient().when(portfolioRepository.findById(any())).thenReturn(Optional.of(portfolio));
 
         assertThatThrownBy(
                         () ->
@@ -404,6 +415,7 @@ class HoldingReplacementServiceTest {
     void multipleDistinctQuantityOffendersAggregateInRequestOrder() {
         Portfolio portfolio = presentPortfolio(0L);
         when(portfolioRepository.findByUserId("u1")).thenReturn(List.of(portfolio));
+        lenient().when(portfolioRepository.findById(any())).thenReturn(Optional.of(portfolio));
 
         assertThatThrownBy(
                         () ->
@@ -429,6 +441,7 @@ class HoldingReplacementServiceTest {
     void nullQuantityRejectedByQuantityDomainAfterVersionMatch() {
         Portfolio portfolio = presentPortfolio(0L);
         when(portfolioRepository.findByUserId("u1")).thenReturn(List.of(portfolio));
+        lenient().when(portfolioRepository.findById(any())).thenReturn(Optional.of(portfolio));
 
         assertThatThrownBy(
                         () ->
@@ -450,6 +463,7 @@ class HoldingReplacementServiceTest {
     void duplicateTickersRejectedAfterQuantityPasses() {
         Portfolio portfolio = presentPortfolio(0L);
         when(portfolioRepository.findByUserId("u1")).thenReturn(List.of(portfolio));
+        lenient().when(portfolioRepository.findById(any())).thenReturn(Optional.of(portfolio));
 
         assertThatThrownBy(
                         () ->
@@ -472,6 +486,7 @@ class HoldingReplacementServiceTest {
     void multipleDuplicatedTickersAggregateInFirstOffendingRequestOrder() {
         Portfolio portfolio = presentPortfolio(0L);
         when(portfolioRepository.findByUserId("u1")).thenReturn(List.of(portfolio));
+        lenient().when(portfolioRepository.findById(any())).thenReturn(Optional.of(portfolio));
 
         assertThatThrownBy(
                         () ->
@@ -496,6 +511,7 @@ class HoldingReplacementServiceTest {
     void noOpSkipsParentCasWhenDesiredEqualsLocked() {
         Portfolio portfolio = presentPortfolio(5L);
         when(portfolioRepository.findByUserId("u1")).thenReturn(List.of(portfolio));
+        lenient().when(portfolioRepository.findById(any())).thenReturn(Optional.of(portfolio));
         when(preparer.materialise(eq(List.of()), anyList())).thenReturn(List.of());
 
         CompositionResult result = service.replace("u1", 5L, List.of(), preparer);

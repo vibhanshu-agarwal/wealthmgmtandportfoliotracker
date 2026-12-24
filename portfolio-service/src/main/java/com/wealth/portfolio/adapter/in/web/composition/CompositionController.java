@@ -1,7 +1,9 @@
 package com.wealth.portfolio.adapter.in.web.composition;
 
+import java.util.List;
+import com.wealth.portfolio.domain.composition.RawIntent;
+import com.wealth.portfolio.application.port.in.ReplaceHoldings;
 import com.wealth.portfolio.adapter.in.web.PortfolioResponse;
-import com.wealth.portfolio.application.service.composition.CompositionWriteService;
 
 import static com.wealth.portfolio.domain.PortfolioConstants.X_USER_ID_HEADER;
 
@@ -22,20 +24,26 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/portfolio")
 public class CompositionController {
 
-    private final CompositionWriteService writeService;
+    private final ReplaceHoldings replaceHoldings;
 
-    public CompositionController(CompositionWriteService writeService) {
-        this.writeService = writeService;
+    public CompositionController(ReplaceHoldings replaceHoldings) {
+        this.replaceHoldings = replaceHoldings;
     }
 
     @PutMapping("/holdings")
     public ResponseEntity<PortfolioResponse> replaceHoldings(
             @RequestHeader(X_USER_ID_HEADER) String userId,
             @Valid @RequestBody CompositionHoldingsRequest request) {
-        CompositionWriteService.Outcome outcome = writeService.replace(userId, request);
+        List<RawIntent> intents =
+                request.holdings().stream()
+                        .map(h -> new RawIntent(h.ticker(), h.quantity()))
+                        .toList();
+        ReplaceHoldings.Outcome outcome =
+                replaceHoldings.replace(userId, request.expectedVersion(), intents);
+        PortfolioResponse response = PortfolioResponse.from(outcome.portfolio());
         if (outcome.created()) {
-            return ResponseEntity.status(HttpStatus.CREATED).body(outcome.response());
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
         }
-        return ResponseEntity.ok(outcome.response());
+        return ResponseEntity.ok(response);
     }
 }

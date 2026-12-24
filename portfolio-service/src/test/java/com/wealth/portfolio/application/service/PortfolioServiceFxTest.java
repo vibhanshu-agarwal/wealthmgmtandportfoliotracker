@@ -1,8 +1,8 @@
 package com.wealth.portfolio.application.service;
 
-import com.wealth.portfolio.adapter.in.web.PortfolioSummaryDto;
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
-import com.wealth.portfolio.adapter.out.persistence.UserRepository;
+import com.wealth.portfolio.application.port.out.ValuationStore;
+import com.wealth.portfolio.application.port.out.PortfolioStore;
+import com.wealth.portfolio.application.port.in.PortfolioSummary;
 import com.wealth.portfolio.application.FxProperties;
 import com.wealth.portfolio.application.port.out.FxRateProvider;
 import com.wealth.portfolio.application.port.out.HoldingValuationRow;
@@ -20,8 +20,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
 
 /**
  * Unit tests for {@link PortfolioService#getSummary} with a mocked {@link FxRateProvider}. No
@@ -33,9 +31,8 @@ class PortfolioServiceFxTest {
   private static final String USER_ID = "00000000-0000-0000-0000-000000000001";
 
   @Mock FxRateProvider fxRateProvider;
-  @Mock PortfolioRepository portfolioRepository;
-  @Mock JdbcTemplate jdbcTemplate;
-  @Mock UserRepository userRepository;
+  @Mock PortfolioStore portfolioStore;
+  @Mock ValuationStore valuationStore;
 
   PortfolioService service;
 
@@ -44,24 +41,23 @@ class PortfolioServiceFxTest {
     FxProperties props = new FxProperties("USD", null, null, null);
     service =
         new PortfolioService(
-            portfolioRepository, jdbcTemplate, userRepository, fxRateProvider, props,
+            portfolioStore, valuationStore, fxRateProvider, props,
             com.wealth.portfolio.application.AssetPriceFreshnessProperties.defaults());
   }
 
   // Property 7: FX-normalised total value — 10 × 100 EUR × 1.08 = 1080.0000 USD
   @Test
-  @SuppressWarnings("unchecked")
   void totalValueConvertsEurHoldingToUsd() {
-    when(userRepository.existsById(UUID.fromString(USER_ID))).thenReturn(true);
-    when(portfolioRepository.findByUserId(USER_ID)).thenReturn(List.of());
-    when(jdbcTemplate.query(anyString(), any(RowMapper.class), (Object[]) any()))
+    when(portfolioStore.userExists(UUID.fromString(USER_ID))).thenReturn(true);
+    when(portfolioStore.findByUserId(USER_ID)).thenReturn(List.of());
+    when(valuationStore.holdingRows(USER_ID))
         .thenReturn(
             List.of(
                 new HoldingValuationRow(
                     "EURASSET", new BigDecimal("10"), new BigDecimal("100"), "EUR")));
     when(fxRateProvider.getRate("EUR", "USD")).thenReturn(new BigDecimal("1.08"));
 
-    PortfolioSummaryDto summary = service.getSummary(USER_ID);
+    PortfolioSummary summary = service.getSummary(USER_ID);
 
     assertThat(summary.totalValue()).isEqualByComparingTo("1080.0000");
     verify(fxRateProvider).getRate("EUR", "USD");
@@ -69,17 +65,16 @@ class PortfolioServiceFxTest {
 
   // Property 8: same-currency short-circuit — no FxRateProvider call for USD holdings
   @Test
-  @SuppressWarnings("unchecked")
   void sameCurrencyHoldingsDoNotCallFxProvider() {
-    when(userRepository.existsById(UUID.fromString(USER_ID))).thenReturn(true);
-    when(portfolioRepository.findByUserId(USER_ID)).thenReturn(List.of());
-    when(jdbcTemplate.query(anyString(), any(RowMapper.class), (Object[]) any()))
+    when(portfolioStore.userExists(UUID.fromString(USER_ID))).thenReturn(true);
+    when(portfolioStore.findByUserId(USER_ID)).thenReturn(List.of());
+    when(valuationStore.holdingRows(USER_ID))
         .thenReturn(
             List.of(
                 new HoldingValuationRow(
                     "AAPL", new BigDecimal("5"), new BigDecimal("200"), "USD")));
 
-    PortfolioSummaryDto summary = service.getSummary(USER_ID);
+    PortfolioSummary summary = service.getSummary(USER_ID);
 
     assertThat(summary.totalValue()).isEqualByComparingTo("1000.0000");
     verifyNoInteractions(fxRateProvider);
@@ -87,25 +82,23 @@ class PortfolioServiceFxTest {
 
   // Property 9: baseCurrency propagation — DTO carries the configured base currency
   @Test
-  @SuppressWarnings("unchecked")
   void summaryDtoCarriesBaseCurrency() {
-    when(userRepository.existsById(UUID.fromString(USER_ID))).thenReturn(true);
-    when(portfolioRepository.findByUserId(USER_ID)).thenReturn(List.of());
-    when(jdbcTemplate.query(anyString(), any(RowMapper.class), (Object[]) any()))
+    when(portfolioStore.userExists(UUID.fromString(USER_ID))).thenReturn(true);
+    when(portfolioStore.findByUserId(USER_ID)).thenReturn(List.of());
+    when(valuationStore.holdingRows(USER_ID))
         .thenReturn(List.of());
 
-    PortfolioSummaryDto summary = service.getSummary(USER_ID);
+    PortfolioSummary summary = service.getSummary(USER_ID);
 
     assertThat(summary.baseCurrency()).isEqualTo("USD");
   }
 
   // Task 6.2: FX unavailable → holding excluded from aggregate (partial-availability, not exception)
   @Test
-  @SuppressWarnings("unchecked")
   void unavailableRate_excludesHoldingFromAggregatePartialAvailability() {
-    when(userRepository.existsById(UUID.fromString(USER_ID))).thenReturn(true);
-    when(portfolioRepository.findByUserId(USER_ID)).thenReturn(List.of());
-    when(jdbcTemplate.query(anyString(), any(RowMapper.class), (Object[]) any()))
+    when(portfolioStore.userExists(UUID.fromString(USER_ID))).thenReturn(true);
+    when(portfolioStore.findByUserId(USER_ID)).thenReturn(List.of());
+    when(valuationStore.holdingRows(USER_ID))
         .thenReturn(
             List.of(
                 // USD holding (valued), XYZ holding (FX unavailable → excluded)
@@ -115,7 +108,7 @@ class PortfolioServiceFxTest {
         .thenThrow(new FxRateUnavailableException("XYZ", "USD", null));
 
     // Total should include only the USD holding (partial availability)
-    PortfolioSummaryDto summary = service.getSummary(USER_ID);
+    PortfolioSummary summary = service.getSummary(USER_ID);
     assertThat(summary.totalValue())
         .as("XYZ holding should be excluded; only USD holding counted")
         .isEqualByComparingTo("1000.0000");
@@ -123,11 +116,10 @@ class PortfolioServiceFxTest {
 
   // Multi-currency portfolio: USD + EUR holdings aggregated correctly
   @Test
-  @SuppressWarnings("unchecked")
   void multiCurrencyPortfolioAggregatesCorrectly() {
-    when(userRepository.existsById(UUID.fromString(USER_ID))).thenReturn(true);
-    when(portfolioRepository.findByUserId(USER_ID)).thenReturn(List.of());
-    when(jdbcTemplate.query(anyString(), any(RowMapper.class), (Object[]) any()))
+    when(portfolioStore.userExists(UUID.fromString(USER_ID))).thenReturn(true);
+    when(portfolioStore.findByUserId(USER_ID)).thenReturn(List.of());
+    when(valuationStore.holdingRows(USER_ID))
         .thenReturn(
             List.of(
                 new HoldingValuationRow(
@@ -143,7 +135,7 @@ class PortfolioServiceFxTest {
                 ));
     when(fxRateProvider.getRate("EUR", "USD")).thenReturn(new BigDecimal("1.08"));
 
-    PortfolioSummaryDto summary = service.getSummary(USER_ID);
+    PortfolioSummary summary = service.getSummary(USER_ID);
 
     // 1000 + 1080 = 2080
     assertThat(summary.totalValue()).isEqualByComparingTo("2080.0000");

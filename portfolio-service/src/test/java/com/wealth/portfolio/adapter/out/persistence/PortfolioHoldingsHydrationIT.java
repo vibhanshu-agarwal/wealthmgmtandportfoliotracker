@@ -1,5 +1,6 @@
 package com.wealth.portfolio.adapter.out.persistence;
 
+import com.wealth.portfolio.application.port.in.GetPortfolioVersion;
 import com.wealth.portfolio.TestContainerImages;
 import com.wealth.portfolio.adapter.in.web.GlobalExceptionHandler;
 import com.wealth.portfolio.adapter.in.web.PortfolioController;
@@ -90,7 +91,7 @@ class PortfolioHoldingsHydrationIT {
     void setUp() {
         mockMvc = MockMvcBuilders
                 .standaloneSetup(portfolioController)
-                .setControllerAdvice(new GlobalExceptionHandler(mock(PortfolioRepository.class)))
+                .setControllerAdvice(new GlobalExceptionHandler(mock(GetPortfolioVersion.class)))
                 .build();
 
         // Ensure the test user exists (idempotent)

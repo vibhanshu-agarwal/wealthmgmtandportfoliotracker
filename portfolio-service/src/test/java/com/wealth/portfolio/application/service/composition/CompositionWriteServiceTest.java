@@ -1,10 +1,10 @@
 package com.wealth.portfolio.application.service.composition;
 
-import com.wealth.portfolio.adapter.in.web.PortfolioResponse;
-import com.wealth.portfolio.adapter.in.web.composition.CompositionHoldingsRequest;
-import com.wealth.portfolio.adapter.out.persistence.Portfolio;
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
-import com.wealth.portfolio.application.service.PortfolioService;
+import com.wealth.portfolio.domain.composition.StoredPortfolio;
+import com.wealth.portfolio.domain.composition.StoredHolding;
+import com.wealth.portfolio.domain.composition.HoldingSnapshot;
+import com.wealth.portfolio.application.port.out.PortfolioStore;
+import com.wealth.portfolio.application.port.in.ReplaceHoldings;
 import com.wealth.portfolio.domain.composition.CompositionResult;
 import com.wealth.portfolio.domain.composition.DesiredHoldingState;
 import com.wealth.portfolio.domain.composition.PortfolioVersionConflictException;
@@ -34,7 +34,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class CompositionWriteServiceTest {
@@ -46,8 +45,7 @@ class CompositionWriteServiceTest {
 
     @Mock private HoldingReplacementService replacementService;
     @Mock private CompositionTuplePreparer compositionTuplePreparer;
-    @Mock private PortfolioRepository portfolioRepository;
-    @Mock private PortfolioService portfolioService;
+    @Mock private PortfolioStore portfolioStore;
 
     private CompositionWriteService service;
 
@@ -57,22 +55,17 @@ class CompositionWriteServiceTest {
                 new CompositionWriteService(
                         replacementService,
                         compositionTuplePreparer,
-                        portfolioRepository,
-                        portfolioService);
+                        portfolioStore);
     }
 
     @Test
-    void replace_delegatesOnceWithMappedIntentsAndInjectedPreparer() {
+    void replace_delegatesOnceWithTheIntentsAndInjectedPreparer() {
         UUID portfolioId = UUID.randomUUID();
         UUID holdingId = UUID.randomUUID();
-        CompositionHoldingsRequest request =
-                new CompositionHoldingsRequest(
-                        7L,
-                        List.of(
-                                new CompositionHoldingsRequest.HoldingIntent(
-                                        "AAPL", new BigDecimal("0.75000000")),
-                                new CompositionHoldingsRequest.HoldingIntent(
-                                        "MSFT", new BigDecimal("2.00000000"))));
+        List<RawIntent> intents =
+                List.of(
+                        new RawIntent("AAPL", new BigDecimal("0.75000000")),
+                        new RawIntent("MSFT", new BigDecimal("2.00000000")));
 
         CompositionResult result =
                 new CompositionResult(
@@ -86,31 +79,27 @@ class CompositionWriteServiceTest {
                                 desired("MSFT", "2.00000000")),
                         false,
                         false);
-        Portfolio portfolio = portfolio(portfolioId, USER_ID, 8L);
-        PortfolioResponse mapped =
-                new PortfolioResponse(
+        StoredPortfolio mapped =
+                new StoredPortfolio(
                         portfolioId,
                         USER_ID,
                         CREATED,
                         UPDATED,
                         8L,
                         List.of(
-                                new PortfolioResponse.HoldingResponse(
-                                        holdingId, "AAPL", new BigDecimal("0.75000000")),
-                                new PortfolioResponse.HoldingResponse(
-                                        UUID.randomUUID(), "MSFT", new BigDecimal("2.00000000"))));
+                                new StoredHolding(holdingId, snapshot("AAPL", new BigDecimal("0.75000000"))),
+                                new StoredHolding(UUID.randomUUID(), snapshot("MSFT", new BigDecimal("2.00000000")))));
 
         when(replacementService.replace(
                         eq(USER_ID), eq(7L), anyList(), same(compositionTuplePreparer)))
                 .thenReturn(result);
-        when(portfolioRepository.findById(portfolioId)).thenReturn(Optional.of(portfolio));
-        when(portfolioService.toPortfolioResponse(portfolio)).thenReturn(mapped);
+        when(portfolioStore.findById(portfolioId)).thenReturn(Optional.of(mapped));
 
-        CompositionWriteService.Outcome outcome = service.replace(USER_ID, request);
+        ReplaceHoldings.Outcome outcome = service.replace(USER_ID, 7L, intents);
 
         assertThat(outcome.created()).isFalse();
-        assertThat(outcome.response()).isSameAs(mapped);
-        assertThat(outcome.response().holdings()).allSatisfy(h -> assertThat(h.id()).isNotNull());
+        assertThat(outcome.portfolio()).isSameAs(mapped);
+        assertThat(outcome.portfolio().holdings()).allSatisfy(h -> assertThat(h.id()).isNotNull());
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<RawIntent>> intentsCaptor = ArgumentCaptor.forClass(List.class);
@@ -125,12 +114,11 @@ class CompositionWriteServiceTest {
                         new RawIntent("AAPL", new BigDecimal("0.75000000")),
                         new RawIntent("MSFT", new BigDecimal("2.00000000")));
 
-        InOrder order = inOrder(replacementService, portfolioRepository, portfolioService);
+        InOrder order = inOrder(replacementService, portfolioStore);
         order.verify(replacementService)
                 .replace(eq(USER_ID), eq(7L), anyList(), same(compositionTuplePreparer));
-        order.verify(portfolioRepository).findById(portfolioId);
-        order.verify(portfolioService).toPortfolioResponse(portfolio);
-        verify(portfolioRepository, never()).findByUserId(any());
+        order.verify(portfolioStore).findById(portfolioId);
+        verify(portfolioStore, never()).findByUserId(any());
     }
 
     @Test
@@ -139,21 +127,19 @@ class CompositionWriteServiceTest {
         CompositionResult result =
                 new CompositionResult(
                         portfolioId, USER_ID, CREATED, UPDATED, 1L, List.of(), true, false);
-        Portfolio portfolio = portfolio(portfolioId, USER_ID, 1L);
-        PortfolioResponse mapped =
-                new PortfolioResponse(portfolioId, USER_ID, CREATED, UPDATED, 1L, List.of());
+        StoredPortfolio mapped =
+                new StoredPortfolio(portfolioId, USER_ID, CREATED, UPDATED, 1L, List.of());
 
         when(replacementService.replace(
                         eq(USER_ID), eq(0L), anyList(), same(compositionTuplePreparer)))
                 .thenReturn(result);
-        when(portfolioRepository.findById(portfolioId)).thenReturn(Optional.of(portfolio));
-        when(portfolioService.toPortfolioResponse(portfolio)).thenReturn(mapped);
+        when(portfolioStore.findById(portfolioId)).thenReturn(Optional.of(mapped));
 
-        CompositionWriteService.Outcome outcome =
-                service.replace(USER_ID, new CompositionHoldingsRequest(0L, List.of()));
+        ReplaceHoldings.Outcome outcome =
+                service.replace(USER_ID, 0L, List.of());
 
         assertThat(outcome.created()).isTrue();
-        assertThat(outcome.response()).isSameAs(mapped);
+        assertThat(outcome.portfolio()).isSameAs(mapped);
     }
 
     @Test
@@ -169,36 +155,27 @@ class CompositionWriteServiceTest {
                         List.of(desired("AAPL", "0.75000000")),
                         false,
                         false);
-        Portfolio portfolio = portfolio(portfolioId, USER_ID, 8L);
-        PortfolioResponse mismatched =
-                new PortfolioResponse(
+        StoredPortfolio mismatched =
+                new StoredPortfolio(
                         portfolioId,
                         USER_ID,
                         CREATED,
                         UPDATED,
                         9L,
                         List.of(
-                                new PortfolioResponse.HoldingResponse(
-                                        UUID.randomUUID(),
-                                        "AAPL",
-                                        new BigDecimal("0.75000000"))));
+                                new StoredHolding(UUID.randomUUID(), snapshot("AAPL", new BigDecimal("0.75000000")))));
 
         when(replacementService.replace(
                         eq(USER_ID), eq(7L), anyList(), same(compositionTuplePreparer)))
                 .thenReturn(result);
-        when(portfolioRepository.findById(portfolioId)).thenReturn(Optional.of(portfolio));
-        when(portfolioService.toPortfolioResponse(portfolio)).thenReturn(mismatched);
+        when(portfolioStore.findById(portfolioId)).thenReturn(Optional.of(mismatched));
 
         assertThatThrownBy(
                         () ->
                                 service.replace(
                                         USER_ID,
-                                        new CompositionHoldingsRequest(
-                                                7L,
-                                                List.of(
-                                                        new CompositionHoldingsRequest.HoldingIntent(
-                                                                "AAPL",
-                                                                new BigDecimal("0.75000000"))))))
+                                        7L,
+                                        List.of(new RawIntent("AAPL", new BigDecimal("0.75000000")))))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("disagrees");
     }
@@ -211,14 +188,12 @@ class CompositionWriteServiceTest {
 
         assertThatThrownBy(
                         () ->
-                                service.replace(
-                                        USER_ID, new CompositionHoldingsRequest(3L, List.of())))
+                                service.replace(USER_ID, 3L, List.of()))
                 .isInstanceOf(PortfolioVersionConflictException.class);
 
         verify(replacementService)
                 .replace(eq(USER_ID), eq(3L), anyList(), same(compositionTuplePreparer));
-        verify(portfolioRepository, never()).findById(any());
-        verify(portfolioService, never()).toPortfolioResponse(any());
+        verify(portfolioStore, never()).findById(any());
     }
 
     private static DesiredHoldingState desired(String ticker, String quantity) {
@@ -231,12 +206,7 @@ class CompositionWriteServiceTest {
                 BASIS_AS_OF);
     }
 
-    private static Portfolio portfolio(UUID id, String userId, long version) {
-        Portfolio portfolio = new Portfolio(userId);
-        ReflectionTestUtils.setField(portfolio, "id", id);
-        ReflectionTestUtils.setField(portfolio, "version", version);
-        ReflectionTestUtils.setField(portfolio, "createdAt", CREATED);
-        ReflectionTestUtils.setField(portfolio, "updatedAt", UPDATED);
-        return portfolio;
+    private static HoldingSnapshot snapshot(String ticker, BigDecimal quantity) {
+        return new HoldingSnapshot(ticker, quantity, null, null, null, null);
     }
 }

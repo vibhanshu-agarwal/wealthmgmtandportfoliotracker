@@ -1,9 +1,7 @@
 package com.wealth.portfolio.application.service.demo;
 
-import com.wealth.portfolio.adapter.in.web.PortfolioResponse;
-import com.wealth.portfolio.adapter.out.persistence.Portfolio;
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
-import com.wealth.portfolio.application.service.PortfolioService;
+import com.wealth.portfolio.domain.composition.StoredPortfolio;
+import com.wealth.portfolio.application.port.out.PortfolioStore;
 import com.wealth.portfolio.application.service.SeedTickerRegistry;
 import com.wealth.portfolio.application.service.composition.GoldenStateTuplePreparer;
 import com.wealth.portfolio.application.service.composition.HoldingReplacementService;
@@ -51,8 +49,7 @@ class DemoResetServiceTest {
     private static final Instant ANCHOR = Instant.parse("2020-01-01T00:00:00Z");
 
     @Mock private HoldingReplacementService replacementService;
-    @Mock private PortfolioRepository portfolioRepository;
-    @Mock private PortfolioService portfolioService;
+    @Mock private PortfolioStore portfolioStore;
     @Mock private SeedTickerRegistry seedTickerRegistry;
     @Mock private Tracer tracer;
     @Mock private CurrentTraceContext currentTraceContext;
@@ -67,8 +64,7 @@ class DemoResetServiceTest {
         service =
                 new DemoResetService(
                         replacementService,
-                        portfolioRepository,
-                        portfolioService,
+                        portfolioStore,
                         seedTickerRegistry,
                         new DemoProperties(false, ANCHOR),
                         tracer);
@@ -91,8 +87,7 @@ class DemoResetServiceTest {
     void reset_callsReplaceOnceWithFixedDemoUserEmptyIntentAndGoldenPreparer() {
         UUID portfolioId = UUID.randomUUID();
         CompositionResult compositionResult = compositionResult(portfolioId, 4L);
-        Portfolio portfolio = portfolio(portfolioId, 4L);
-        PortfolioResponse mapped = response(portfolioId, 4L);
+        StoredPortfolio saved = saved(portfolioId, 4L);
 
         when(replacementService.replace(
                         eq(DemoResetService.DEMO_USER_ID),
@@ -100,12 +95,11 @@ class DemoResetServiceTest {
                         eq(List.of()),
                         any(GoldenStateTuplePreparer.class)))
                 .thenReturn(compositionResult);
-        when(portfolioRepository.findById(portfolioId)).thenReturn(Optional.of(portfolio));
-        when(portfolioService.toPortfolioResponse(portfolio)).thenReturn(mapped);
+        when(portfolioStore.findById(portfolioId)).thenReturn(Optional.of(saved));
 
-        PortfolioResponse result = service.reset(3L);
+        StoredPortfolio result = service.reset(3L);
 
-        assertThat(result).isSameAs(mapped);
+        assertThat(result).isSameAs(saved);
 
         ArgumentCaptor<TuplePreparer> preparerCaptor = ArgumentCaptor.forClass(TuplePreparer.class);
         verify(replacementService)
@@ -116,15 +110,14 @@ class DemoResetServiceTest {
                         preparerCaptor.capture());
         assertThat(preparerCaptor.getValue()).isInstanceOf(GoldenStateTuplePreparer.class);
 
-        InOrder order = inOrder(replacementService, portfolioRepository, portfolioService);
+        InOrder order = inOrder(replacementService, portfolioStore);
         order.verify(replacementService)
                 .replace(
                         eq(DemoResetService.DEMO_USER_ID),
                         eq(3L),
                         eq(List.of()),
                         any(GoldenStateTuplePreparer.class));
-        order.verify(portfolioRepository).findById(portfolioId);
-        order.verify(portfolioService).toPortfolioResponse(portfolio);
+        order.verify(portfolioStore).findById(portfolioId);
     }
 
     @Test
@@ -145,8 +138,7 @@ class DemoResetServiceTest {
                         eq(3L),
                         eq(List.of()),
                         any(GoldenStateTuplePreparer.class));
-        verify(portfolioRepository, never()).findById(any());
-        verify(portfolioService, never()).toPortfolioResponse(any());
+        verify(portfolioStore, never()).findById(any());
         assertThat(logAppender.list).isEmpty();
     }
 
@@ -154,8 +146,7 @@ class DemoResetServiceTest {
     void reset_doesNotLogWhenSynchronizationInactive() {
         UUID portfolioId = UUID.randomUUID();
         CompositionResult compositionResult = compositionResult(portfolioId, 5L);
-        Portfolio portfolio = portfolio(portfolioId, 5L);
-        PortfolioResponse mapped = response(portfolioId, 5L);
+        StoredPortfolio saved = saved(portfolioId, 5L);
 
         when(replacementService.replace(
                         eq(DemoResetService.DEMO_USER_ID),
@@ -163,8 +154,7 @@ class DemoResetServiceTest {
                         eq(List.of()),
                         any(GoldenStateTuplePreparer.class)))
                 .thenReturn(compositionResult);
-        when(portfolioRepository.findById(portfolioId)).thenReturn(Optional.of(portfolio));
-        when(portfolioService.toPortfolioResponse(portfolio)).thenReturn(mapped);
+        when(portfolioStore.findById(portfolioId)).thenReturn(Optional.of(saved));
 
         service.reset(2L);
 
@@ -175,8 +165,7 @@ class DemoResetServiceTest {
     void reset_logsSuccessOnlyAfterCommitWhenSynchronizationActive() {
         UUID portfolioId = UUID.randomUUID();
         CompositionResult compositionResult = compositionResult(portfolioId, 5L);
-        Portfolio portfolio = portfolio(portfolioId, 5L);
-        PortfolioResponse mapped = response(portfolioId, 5L);
+        StoredPortfolio saved = saved(portfolioId, 5L);
 
         when(replacementService.replace(
                         eq(DemoResetService.DEMO_USER_ID),
@@ -184,8 +173,7 @@ class DemoResetServiceTest {
                         eq(List.of()),
                         any(GoldenStateTuplePreparer.class)))
                 .thenReturn(compositionResult);
-        when(portfolioRepository.findById(portfolioId)).thenReturn(Optional.of(portfolio));
-        when(portfolioService.toPortfolioResponse(portfolio)).thenReturn(mapped);
+        when(portfolioStore.findById(portfolioId)).thenReturn(Optional.of(saved));
 
         TransactionSynchronizationManager.initSynchronization();
         try {
@@ -221,30 +209,13 @@ class DemoResetServiceTest {
                 false);
     }
 
-    private static Portfolio portfolio(UUID portfolioId, long version) {
-        Portfolio portfolio = new Portfolio(DemoResetService.DEMO_USER_ID);
-        setField(portfolio, "id", portfolioId);
-        setField(portfolio, "version", version);
-        return portfolio;
-    }
-
-    private static PortfolioResponse response(UUID portfolioId, long version) {
-        return new PortfolioResponse(
+    private static StoredPortfolio saved(UUID portfolioId, long version) {
+        return new StoredPortfolio(
                 portfolioId,
                 DemoResetService.DEMO_USER_ID,
                 Instant.parse("2020-01-01T00:00:00Z"),
                 Instant.parse("2020-01-02T00:00:00Z"),
                 version,
                 List.of());
-    }
-
-    private static void setField(Object target, String fieldName, Object value) {
-        try {
-            var field = target.getClass().getDeclaredField(fieldName);
-            field.setAccessible(true);
-            field.set(target, value);
-        } catch (ReflectiveOperationException ex) {
-            throw new AssertionError(ex);
-        }
     }
 }

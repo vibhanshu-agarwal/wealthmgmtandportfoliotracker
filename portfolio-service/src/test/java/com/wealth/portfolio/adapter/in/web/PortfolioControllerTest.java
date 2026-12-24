@@ -1,7 +1,8 @@
 package com.wealth.portfolio.adapter.in.web;
 
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
-import com.wealth.portfolio.application.service.PortfolioService;
+import com.wealth.portfolio.domain.composition.StoredPortfolio;
+import com.wealth.portfolio.application.port.in.GetPortfolios;
+import com.wealth.portfolio.application.port.in.GetPortfolioVersion;
 import com.wealth.portfolio.domain.UserNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,22 +30,22 @@ class PortfolioControllerTest {
     private static final String USER_ID = "00000000-0000-0000-0000-000000000001";
 
     @Mock
-    PortfolioService portfolioService;
+    GetPortfolios portfolios;
 
     MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new PortfolioController(portfolioService))
-                .setControllerAdvice(new GlobalExceptionHandler(mock(PortfolioRepository.class)))
+                .standaloneSetup(new PortfolioController(portfolios))
+                .setControllerAdvice(new GlobalExceptionHandler(mock(GetPortfolioVersion.class)))
                 .build();
     }
 
     // 19.1: GET /api/portfolio with X-User-Id header → 200 with portfolio list
     @Test
     void getPortfoliosWithValidHeaderReturns200() throws Exception {
-        when(portfolioService.getByUserId(USER_ID)).thenReturn(List.of());
+        when(portfolios.getByUserId(USER_ID)).thenReturn(List.of());
 
         mockMvc.perform(get("/api/portfolio")
                         .header("X-User-Id", USER_ID))
@@ -54,14 +55,14 @@ class PortfolioControllerTest {
 
     @Test
     void authenticatedPortfolioReadReturnsPersistedVersion() throws Exception {
-        PortfolioResponse response = new PortfolioResponse(
+        StoredPortfolio response = new StoredPortfolio(
                 UUID.fromString("00000000-0000-0000-0000-000000000123"),
                 USER_ID,
                 Instant.parse("2026-08-26T00:00:00Z"),
                 Instant.parse("2026-08-27T00:00:00Z"),
                 7L,
                 List.of());
-        when(portfolioService.getByUserId(USER_ID)).thenReturn(List.of(response));
+        when(portfolios.getByUserId(USER_ID)).thenReturn(List.of(response));
 
         mockMvc.perform(get("/api/portfolio").header("X-User-Id", USER_ID))
                 .andExpect(status().isOk())
@@ -79,21 +80,21 @@ class PortfolioControllerTest {
         Instant createdAt1 = Instant.parse("2026-08-21T11:16:31Z");
         Instant updatedAt1 = Instant.parse("2026-08-29T14:45:12Z");
 
-        PortfolioResponse first = new PortfolioResponse(
+        StoredPortfolio first = new StoredPortfolio(
                 UUID.fromString("00000000-0000-0000-0000-000000000201"),
                 USER_ID,
                 createdAt0,
                 updatedAt0,
                 11L,
                 List.of());
-        PortfolioResponse second = new PortfolioResponse(
+        StoredPortfolio second = new StoredPortfolio(
                 UUID.fromString("00000000-0000-0000-0000-000000000202"),
                 USER_ID,
                 createdAt1,
                 updatedAt1,
                 12L,
                 List.of());
-        when(portfolioService.getByUserId(USER_ID)).thenReturn(List.of(first, second));
+        when(portfolios.getByUserId(USER_ID)).thenReturn(List.of(first, second));
 
         mockMvc.perform(get("/api/portfolio").header("X-User-Id", USER_ID))
                 .andExpect(status().isOk())
@@ -116,7 +117,7 @@ class PortfolioControllerTest {
     @Test
     void getPortfoliosWithUnknownUserReturns404() throws Exception {
         String unknownId = "ffffffff-ffff-ffff-ffff-ffffffffffff";
-        when(portfolioService.getByUserId(unknownId)).thenThrow(new UserNotFoundException(unknownId));
+        when(portfolios.getByUserId(unknownId)).thenThrow(new UserNotFoundException(unknownId));
 
         mockMvc.perform(get("/api/portfolio")
                         .header("X-User-Id", unknownId))

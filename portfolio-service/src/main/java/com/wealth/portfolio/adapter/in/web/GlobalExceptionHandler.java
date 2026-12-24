@@ -1,9 +1,8 @@
 package com.wealth.portfolio.adapter.in.web;
 
+import com.wealth.portfolio.application.port.in.GetPortfolioVersion;
 import com.wealth.catalog.UnsupportedAssetException;
 import com.wealth.portfolio.adapter.in.web.composition.ContractError;
-import com.wealth.portfolio.adapter.out.persistence.Portfolio;
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
 import com.wealth.portfolio.domain.FxRateUnavailableException;
 import com.wealth.portfolio.domain.UserNotFoundException;
 import com.wealth.portfolio.domain.composition.ContractErrorCode;
@@ -21,16 +20,15 @@ import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import java.util.List;
 import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    private final PortfolioRepository portfolioRepository;
+    private final GetPortfolioVersion portfolioVersion;
 
-    public GlobalExceptionHandler(PortfolioRepository portfolioRepository) {
-        this.portfolioRepository = portfolioRepository;
+    public GlobalExceptionHandler(GetPortfolioVersion portfolioVersion) {
+        this.portfolioVersion = portfolioVersion;
     }
 
     /**
@@ -148,17 +146,10 @@ public class GlobalExceptionHandler {
             return ex.currentVersion().getAsLong();
         }
         if (ex.lookupUserId().isPresent()) {
-            List<Portfolio> found = portfolioRepository.findByUserId(ex.lookupUserId().get());
-            if (!found.isEmpty()) {
-                return found.getFirst().getVersion();
-            }
-            return 0L;
+            return portfolioVersion.byUserId(ex.lookupUserId().get());
         }
         if (ex.lookupPortfolioId().isPresent()) {
-            return portfolioRepository
-                    .findById(ex.lookupPortfolioId().get())
-                    .map(Portfolio::getVersion)
-                    .orElse(0L);
+            return portfolioVersion.byPortfolioId(ex.lookupPortfolioId().get());
         }
         throw new IllegalStateException(
                 "portfolio_version_conflict without currentVersion or lookup identity");

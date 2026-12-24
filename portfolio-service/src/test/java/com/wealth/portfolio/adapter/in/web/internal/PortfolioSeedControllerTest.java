@@ -1,10 +1,9 @@
 package com.wealth.portfolio.adapter.in.web.internal;
 
+import com.wealth.portfolio.application.port.in.SeedPortfolio.SeedResult;
+import com.wealth.portfolio.application.port.in.SeedPortfolio;
+import com.wealth.portfolio.application.port.in.GetPortfolioVersion;
 import com.wealth.portfolio.adapter.in.web.GlobalExceptionHandler;
-import com.wealth.portfolio.adapter.out.persistence.Portfolio;
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
-import com.wealth.portfolio.application.service.demo.PortfolioSeedService.SeedResult;
-import com.wealth.portfolio.application.service.demo.PortfolioSeedService;
 import com.wealth.portfolio.domain.composition.PortfolioVersionConflictException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,12 +14,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -67,8 +64,8 @@ class PortfolioSeedControllerTest {
     /** The compiled-in target. No request input may select a different user. */
     private static final String E2E_USER_ID = "00000000-0000-0000-0000-000000000e2e";
 
-    @Mock private PortfolioSeedService seedService;
-    @Mock private PortfolioRepository portfolioRepository;
+    @Mock private SeedPortfolio seedService;
+    @Mock private GetPortfolioVersion portfolioVersion;
 
     private MockMvc mockMvc;
 
@@ -83,7 +80,7 @@ class PortfolioSeedControllerTest {
         mockMvc =
                 MockMvcBuilders.standaloneSetup(new PortfolioSeedController(seedService))
                         .addFilter(new InternalApiKeyFilter(KEY))
-                        .setControllerAdvice(new GlobalExceptionHandler(portfolioRepository))
+                        .setControllerAdvice(new GlobalExceptionHandler(portfolioVersion))
                         .build();
     }
 
@@ -226,9 +223,7 @@ class PortfolioSeedControllerTest {
     @Test
     void postRollbackResolvedConflictReportsCommittedVersion() throws Exception {
         UUID portfolioId = UUID.randomUUID();
-        Portfolio committed = new Portfolio(E2E_USER_ID);
-        ReflectionTestUtils.setField(committed, "version", 12L);
-        when(portfolioRepository.findById(portfolioId)).thenReturn(Optional.of(committed));
+        when(portfolioVersion.byPortfolioId(portfolioId)).thenReturn(12L);
         when(seedService.seed(anyString(), anyLong()))
                 .thenThrow(PortfolioVersionConflictException.unresolvedForPortfolio(portfolioId));
 

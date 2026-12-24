@@ -1,5 +1,7 @@
 package com.wealth.portfolio.adapter.out.persistence;
 
+import com.wealth.portfolio.application.port.out.ValuationStore;
+import com.wealth.portfolio.application.port.out.PortfolioStore;
 import com.wealth.portfolio.application.AssetPriceFreshnessProperties;
 import com.wealth.portfolio.application.FxProperties;
 import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto.HoldingAnalyticsDto;
@@ -10,8 +12,6 @@ import com.wealth.portfolio.application.service.PortfolioAnalyticsService;
 import com.wealth.portfolio.application.service.SeedTickerRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -21,7 +21,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -38,21 +38,20 @@ class PortfolioAnalyticsStalePriceTest {
     private static final String USER_ID = "550e8400-e29b-41d4-a716-446655440000";
     private static final Duration THRESHOLD = AssetPriceFreshnessProperties.defaults().threshold();
 
-    private JdbcTemplate jdbcTemplate;
+    private ValuationStore valuationStore;
     private PortfolioAnalyticsService service;
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate = mock(JdbcTemplate.class);
-        UserRepository users = mock(UserRepository.class);
-        PortfolioRepository portfolios = mock(PortfolioRepository.class);
+        valuationStore = mock(ValuationStore.class);
+        PortfolioStore portfolioStore = mock(PortfolioStore.class);
         FxProperties fx = mock(FxProperties.class);
         SeedTickerRegistry registry = mock(SeedTickerRegistry.class);
         when(fx.baseCurrency()).thenReturn("USD");
-        when(users.existsById(UUID.fromString(USER_ID))).thenReturn(true);
-        when(portfolios.existsByUserId(USER_ID)).thenReturn(true);
+        when(portfolioStore.userExists(UUID.fromString(USER_ID))).thenReturn(true);
+        when(portfolioStore.existsByUserId(USER_ID)).thenReturn(true);
         when(registry.find(anyString())).thenReturn(Optional.empty());
-        service = new PortfolioAnalyticsService(jdbcTemplate, users, portfolios, mock(FxRateProvider.class),
+        service = new PortfolioAnalyticsService(valuationStore, portfolioStore, mock(FxRateProvider.class),
                 fx, registry, AssetPriceFreshnessProperties.defaults());
     }
 
@@ -128,9 +127,8 @@ class PortfolioAnalyticsStalePriceTest {
 
     // ── helpers ──────────────────────────────────────────────────────────────
 
-    @SuppressWarnings("unchecked")
     private void stub(List<AnalyticsQueryRow> rows) {
-        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(), any())).thenReturn(rows);
+        when(valuationStore.analyticsRows(anyString(), anyInt())).thenReturn(rows);
     }
 
     private static HoldingAnalyticsDto only(PortfolioAnalyticsDto dto) {

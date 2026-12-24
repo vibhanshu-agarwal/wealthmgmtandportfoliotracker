@@ -1,5 +1,6 @@
 package com.wealth.portfolio.adapter.in.web;
 
+import com.wealth.portfolio.application.port.in.PortfolioSummary;
 import java.math.BigDecimal;
 
 /**
@@ -17,16 +18,14 @@ public record PortfolioSummaryDto(
         boolean partialValuation,
         AssetPriceFreshnessDto assetPriceFreshness
 ) {
-    /** Convenience constructor for fully-valued portfolios (backward compat). */
-    public PortfolioSummaryDto(String userId, int portfolioCount, int totalHoldings,
-                               BigDecimal totalValue, String baseCurrency) {
-        this(userId, portfolioCount, totalHoldings, totalValue, baseCurrency, false,
-                AssetPriceFreshnessDto.emptyPortfolio());
-    }
-
-    public PortfolioSummaryDto(String userId, int portfolioCount, int totalHoldings,
-                               BigDecimal totalValue, String baseCurrency, boolean partialValuation) {
-        this(userId, portfolioCount, totalHoldings, totalValue, baseCurrency, partialValuation,
-                AssetPriceFreshnessDto.emptyPortfolio());
+    public static PortfolioSummaryDto from(PortfolioSummary summary) {
+        return new PortfolioSummaryDto(
+                summary.userId(),
+                summary.portfolioCount(),
+                summary.totalHoldings(),
+                summary.totalValue(),
+                summary.baseCurrency(),
+                summary.partialValuation(),
+                AssetPriceFreshnessDto.from(summary.assetPriceFreshness()));
     }
 }

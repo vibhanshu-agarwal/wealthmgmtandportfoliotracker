@@ -1,9 +1,9 @@
 package com.wealth.portfolio.application.service.demo;
 
-import com.wealth.portfolio.adapter.in.web.PortfolioResponse;
+import com.wealth.portfolio.domain.composition.StoredPortfolio;
+import com.wealth.portfolio.application.port.out.PortfolioStore;
+import com.wealth.portfolio.application.port.in.ResetDemoPortfolio;
 import com.wealth.portfolio.adapter.out.persistence.Portfolio;
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
-import com.wealth.portfolio.application.service.PortfolioService;
 import com.wealth.portfolio.application.service.SeedTickerRegistry;
 import com.wealth.portfolio.application.service.composition.GoldenStateTuplePreparer;
 import com.wealth.portfolio.application.service.composition.HoldingReplacementService;
@@ -25,36 +25,34 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * conflict retry, or presence coupling occurs on this path.
  */
 @Service
-public class DemoResetService {
+public class DemoResetService implements ResetDemoPortfolio {
 
     private static final Logger log = LoggerFactory.getLogger(DemoResetService.class);
 
     public static final String DEMO_USER_ID = DemoPortfolioInitializer.DEMO_USER_ID;
 
     private final HoldingReplacementService replacementService;
-    private final PortfolioRepository portfolioRepository;
-    private final PortfolioService portfolioService;
+    private final PortfolioStore portfolioStore;
     private final SeedTickerRegistry seedTickerRegistry;
     private final DemoProperties demoProperties;
     private final Tracer tracer;
 
     public DemoResetService(
             HoldingReplacementService replacementService,
-            PortfolioRepository portfolioRepository,
-            PortfolioService portfolioService,
+            PortfolioStore portfolioStore,
             SeedTickerRegistry seedTickerRegistry,
             DemoProperties demoProperties,
             Tracer tracer) {
         this.replacementService = replacementService;
-        this.portfolioRepository = portfolioRepository;
-        this.portfolioService = portfolioService;
+        this.portfolioStore = portfolioStore;
         this.seedTickerRegistry = seedTickerRegistry;
         this.demoProperties = demoProperties;
         this.tracer = tracer;
     }
 
+    @Override
     @Transactional
-    public PortfolioResponse reset(long expectedVersion) {
+    public StoredPortfolio reset(long expectedVersion) {
         GoldenStateTuplePreparer preparer =
                 new GoldenStateTuplePreparer(
                         seedTickerRegistry, DEMO_USER_ID, demoProperties.costBasisAnchor());
@@ -62,25 +60,23 @@ public class DemoResetService {
         CompositionResult result =
                 replacementService.replace(DEMO_USER_ID, expectedVersion, List.of(), preparer);
 
-        Portfolio portfolio =
-                portfolioRepository
+        StoredPortfolio portfolio =
+                portfolioStore
                         .findById(result.portfolioId())
                         .orElseThrow(
                                 () ->
                                         new IllegalStateException(
                                                 "Portfolio missing after reset: "
                                                         + result.portfolioId()));
-        portfolio.getHoldings().size();
 
-        PortfolioResponse response = portfolioService.toPortfolioResponse(portfolio);
-        if (response.version() != result.version()
-                || !response.id().equals(result.portfolioId())) {
+        if (portfolio.version() != result.version()
+                || !portfolio.id().equals(result.portfolioId())) {
             throw new IllegalStateException(
                     "Response projection disagrees with replacement result");
         }
 
         registerSuccessLogAfterCommit(result.version());
-        return response;
+        return portfolio;
     }
 
     private void registerSuccessLogAfterCommit(long version) {

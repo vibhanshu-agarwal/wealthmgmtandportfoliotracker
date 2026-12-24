@@ -1,17 +1,21 @@
 package com.wealth.portfolio.adapter.in.web.composition;
 
+import com.wealth.portfolio.domain.composition.StoredPortfolio;
+import com.wealth.portfolio.domain.composition.StoredHolding;
+import com.wealth.portfolio.domain.composition.RawIntent;
+import com.wealth.portfolio.domain.composition.HoldingSnapshot;
+import com.wealth.portfolio.application.port.in.ReplaceHoldings;
+import com.wealth.portfolio.application.port.in.GetPortfolioVersion;
 import com.wealth.portfolio.adapter.in.web.GlobalExceptionHandler;
-import com.wealth.portfolio.adapter.in.web.PortfolioResponse;
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
-import com.wealth.portfolio.application.service.composition.CompositionWriteService;
 import com.wealth.portfolio.domain.composition.DuplicateTickerException;
 import com.wealth.portfolio.domain.composition.LifecycleNotPermittedException;
 import com.wealth.portfolio.domain.composition.PortfolioVersionConflictException;
 import com.wealth.portfolio.domain.composition.QuantityOutOfDomainException;
 import com.wealth.portfolio.domain.composition.UnsupportedAssetsException;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -34,7 +38,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
@@ -55,34 +58,34 @@ class CompositionControllerTest {
     private static final Instant CREATED = Instant.parse("2026-08-01T00:00:00Z");
     private static final Instant UPDATED = Instant.parse("2026-08-02T00:00:00Z");
 
-    @Mock private CompositionWriteService writeService;
+    @Mock private ReplaceHoldings replaceHoldings;
 
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc =
-                MockMvcBuilders.standaloneSetup(new CompositionController(writeService))
-                        .setControllerAdvice(new GlobalExceptionHandler(mock(PortfolioRepository.class)))
+                MockMvcBuilders.standaloneSetup(new CompositionController(replaceHoldings))
+                        .setControllerAdvice(new GlobalExceptionHandler(mock(GetPortfolioVersion.class)))
                         .build();
     }
 
     @Test
     void existingPortfolioReplaceReturns200WithQuantityString() throws Exception {
-        PortfolioResponse response =
-                new PortfolioResponse(
+        StoredPortfolio portfolio =
+                new StoredPortfolio(
                         PORTFOLIO_ID,
                         USER_ID,
                         CREATED,
                         UPDATED,
                         8L,
                         List.of(
-                                new PortfolioResponse.HoldingResponse(
+                                new StoredHolding(
                                         UUID.fromString("11111111-1111-1111-1111-111111111111"),
-                                        "AAPL",
-                                        new BigDecimal("0.75000000"))));
-        when(writeService.replace(eq(USER_ID), any(CompositionHoldingsRequest.class)))
-                .thenReturn(new CompositionWriteService.Outcome(response, false));
+                                        new HoldingSnapshot(
+                                                "AAPL", new BigDecimal("0.75000000"), null, null, null, null))));
+        when(replaceHoldings.replace(eq(USER_ID), anyLong(), anyList()))
+                .thenReturn(new ReplaceHoldings.Outcome(portfolio, false));
 
         mockMvc.perform(
                         put(PATH)
@@ -98,23 +101,16 @@ class CompositionControllerTest {
                 .andExpect(jsonPath("$.version").value(8))
                 .andExpect(jsonPath("$.holdings[0].quantity").value("0.75000000"));
 
-        ArgumentCaptor<CompositionHoldingsRequest> captor =
-                ArgumentCaptor.forClass(CompositionHoldingsRequest.class);
-        verify(writeService).replace(eq(USER_ID), captor.capture());
-        CompositionHoldingsRequest request = captor.getValue();
-        assertThat(request.expectedVersion()).isEqualTo(7L);
-        assertThat(request.holdings()).hasSize(1);
-        assertThat(request.holdings().getFirst().ticker()).isEqualTo("AAPL");
-        assertThat(request.holdings().getFirst().quantity())
-                .isEqualByComparingTo(new BigDecimal("0.75000000"));
+        verify(replaceHoldings)
+                .replace(USER_ID, 7L, List.of(new RawIntent("AAPL", new BigDecimal("0.75000000"))));
     }
 
     @Test
     void firstCreationReturns201() throws Exception {
-        PortfolioResponse response =
-                new PortfolioResponse(PORTFOLIO_ID, USER_ID, CREATED, UPDATED, 1L, List.of());
-        when(writeService.replace(eq(USER_ID), any(CompositionHoldingsRequest.class)))
-                .thenReturn(new CompositionWriteService.Outcome(response, true));
+        StoredPortfolio portfolio =
+                new StoredPortfolio(PORTFOLIO_ID, USER_ID, CREATED, UPDATED, 1L, List.of());
+        when(replaceHoldings.replace(eq(USER_ID), anyLong(), anyList()))
+                .thenReturn(new ReplaceHoldings.Outcome(portfolio, true));
 
         mockMvc.perform(
                         put(PATH)
@@ -127,10 +123,10 @@ class CompositionControllerTest {
 
     @Test
     void existingEmptyNoOpReturns200Not201() throws Exception {
-        PortfolioResponse response =
-                new PortfolioResponse(PORTFOLIO_ID, USER_ID, CREATED, UPDATED, 3L, List.of());
-        when(writeService.replace(eq(USER_ID), any(CompositionHoldingsRequest.class)))
-                .thenReturn(new CompositionWriteService.Outcome(response, false));
+        StoredPortfolio portfolio =
+                new StoredPortfolio(PORTFOLIO_ID, USER_ID, CREATED, UPDATED, 3L, List.of());
+        when(replaceHoldings.replace(eq(USER_ID), anyLong(), anyList()))
+                .thenReturn(new ReplaceHoldings.Outcome(portfolio, false));
 
         mockMvc.perform(
                         put(PATH)
@@ -150,16 +146,16 @@ class CompositionControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Required header 'X-User-Id' is missing"));
 
-        verify(writeService, never()).replace(any(), any());
+        verify(replaceHoldings, never()).replace(any(), anyLong(), any());
     }
 
     @Test
     void bodyAndQueryIdentityCannotRedirectAuthenticatedTarget() throws Exception {
         String spoofed = "ffffffff-ffff-ffff-ffff-ffffffffffff";
-        PortfolioResponse response =
-                new PortfolioResponse(PORTFOLIO_ID, USER_ID, CREATED, UPDATED, 1L, List.of());
-        when(writeService.replace(eq(USER_ID), any(CompositionHoldingsRequest.class)))
-                .thenReturn(new CompositionWriteService.Outcome(response, false));
+        StoredPortfolio portfolio =
+                new StoredPortfolio(PORTFOLIO_ID, USER_ID, CREATED, UPDATED, 1L, List.of());
+        when(replaceHoldings.replace(eq(USER_ID), anyLong(), anyList()))
+                .thenReturn(new ReplaceHoldings.Outcome(portfolio, false));
 
         mockMvc.perform(
                         put(PATH)
@@ -174,8 +170,8 @@ class CompositionControllerTest {
                                                 .formatted(spoofed, PORTFOLIO_ID)))
                 .andExpect(status().isOk());
 
-        verify(writeService, times(1)).replace(eq(USER_ID), any(CompositionHoldingsRequest.class));
-        verify(writeService, never()).replace(eq(spoofed), any());
+        verify(replaceHoldings, times(1)).replace(eq(USER_ID), anyLong(), anyList());
+        verify(replaceHoldings, never()).replace(eq(spoofed), anyLong(), any());
     }
 
     @Test
@@ -187,16 +183,16 @@ class CompositionControllerTest {
                                 .content("{\"expectedVersion\":0,\"holdings\":[]}"))
                 .andExpect(status().isNotFound());
 
-        verify(writeService, never()).replace(any(), any());
+        verify(replaceHoldings, never()).replace(any(), anyLong(), any());
     }
 
     @ParameterizedTest(name = "valid expectedVersion {0} reaches adapter")
     @ValueSource(longs = {0L, 1L, 42L, Long.MAX_VALUE})
     void validExpectedVersionsReachAdapterUnchanged(long expectedVersion) throws Exception {
-        PortfolioResponse response =
-                new PortfolioResponse(PORTFOLIO_ID, USER_ID, CREATED, UPDATED, expectedVersion, List.of());
-        when(writeService.replace(eq(USER_ID), any(CompositionHoldingsRequest.class)))
-                .thenReturn(new CompositionWriteService.Outcome(response, false));
+        StoredPortfolio portfolio =
+                new StoredPortfolio(PORTFOLIO_ID, USER_ID, CREATED, UPDATED, expectedVersion, List.of());
+        when(replaceHoldings.replace(eq(USER_ID), anyLong(), anyList()))
+                .thenReturn(new ReplaceHoldings.Outcome(portfolio, false));
 
         mockMvc.perform(
                         put(PATH)
@@ -208,10 +204,7 @@ class CompositionControllerTest {
                                                 + ",\"holdings\":[]}"))
                 .andExpect(status().isOk());
 
-        ArgumentCaptor<CompositionHoldingsRequest> captor =
-                ArgumentCaptor.forClass(CompositionHoldingsRequest.class);
-        verify(writeService).replace(eq(USER_ID), captor.capture());
-        assertThat(captor.getValue().expectedVersion()).isEqualTo(expectedVersion);
+        verify(replaceHoldings).replace(USER_ID, expectedVersion, List.of());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -226,7 +219,7 @@ class CompositionControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value(error));
 
-        verify(writeService, never()).replace(any(), any());
+        verify(replaceHoldings, never()).replace(any(), anyLong(), any());
     }
 
     static Stream<Arguments> envelopeFailureCases() {
@@ -289,12 +282,12 @@ class CompositionControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("malformed_request"));
 
-        verify(writeService, never()).replace(any(), any());
+        verify(replaceHoldings, never()).replace(any(), anyLong(), any());
     }
 
     @Test
     void versionConflictPropagates409Envelope() throws Exception {
-        when(writeService.replace(eq(USER_ID), any(CompositionHoldingsRequest.class)))
+        when(replaceHoldings.replace(eq(USER_ID), anyLong(), anyList()))
                 .thenThrow(new PortfolioVersionConflictException(7L));
 
         mockMvc.perform(
@@ -310,7 +303,7 @@ class CompositionControllerTest {
 
     @Test
     void quantityOutOfDomainPropagates400WithTickers() throws Exception {
-        when(writeService.replace(eq(USER_ID), any(CompositionHoldingsRequest.class)))
+        when(replaceHoldings.replace(eq(USER_ID), anyLong(), anyList()))
                 .thenThrow(new QuantityOutOfDomainException(List.of("AAPL", "MSFT")));
 
         mockMvc.perform(
@@ -330,7 +323,7 @@ class CompositionControllerTest {
 
     @Test
     void duplicateTickerPropagates400WithTickers() throws Exception {
-        when(writeService.replace(eq(USER_ID), any(CompositionHoldingsRequest.class)))
+        when(replaceHoldings.replace(eq(USER_ID), anyLong(), anyList()))
                 .thenThrow(new DuplicateTickerException(List.of("AAPL")));
 
         mockMvc.perform(
@@ -351,7 +344,7 @@ class CompositionControllerTest {
 
     @Test
     void unsupportedAssetsPropagates422WithCatalogFields() throws Exception {
-        when(writeService.replace(eq(USER_ID), any(CompositionHoldingsRequest.class)))
+        when(replaceHoldings.replace(eq(USER_ID), anyLong(), anyList()))
                 .thenThrow(new UnsupportedAssetsException(List.of("FOO", "BAR"), "cat-v1"));
 
         mockMvc.perform(
@@ -372,7 +365,7 @@ class CompositionControllerTest {
 
     @Test
     void lifecycleNotPermittedPropagates422WithCatalogFields() throws Exception {
-        when(writeService.replace(eq(USER_ID), any(CompositionHoldingsRequest.class)))
+        when(replaceHoldings.replace(eq(USER_ID), anyLong(), anyList()))
                 .thenThrow(new LifecycleNotPermittedException(List.of("TATAMOTORS.NS"), "cat-v1"));
 
         mockMvc.perform(

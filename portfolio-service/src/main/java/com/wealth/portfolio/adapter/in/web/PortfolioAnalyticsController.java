@@ -1,7 +1,7 @@
 package com.wealth.portfolio.adapter.in.web;
 
 import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto;
-import com.wealth.portfolio.application.service.PortfolioAnalyticsService;
+import com.wealth.portfolio.application.port.in.GetPortfolioAnalytics;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -29,15 +29,15 @@ import static com.wealth.portfolio.domain.PortfolioConstants.X_USER_ID_HEADER;
 @RequestMapping("/api/portfolio")
 public class PortfolioAnalyticsController {
 
-    private final PortfolioAnalyticsService analyticsService;
+    private final GetPortfolioAnalytics portfolioAnalytics;
 
-    public PortfolioAnalyticsController(PortfolioAnalyticsService analyticsService) {
-        this.analyticsService = analyticsService;
+    public PortfolioAnalyticsController(GetPortfolioAnalytics portfolioAnalytics) {
+        this.portfolioAnalytics = portfolioAnalytics;
     }
 
     @GetMapping("/analytics")
     public ResponseEntity<PortfolioAnalyticsDto> getAnalytics(
             @RequestHeader(X_USER_ID_HEADER) String userId) {
-        return ResponseEntity.ok(analyticsService.getAnalytics(userId));
+        return ResponseEntity.ok(portfolioAnalytics.getAnalytics(userId));
     }
 }

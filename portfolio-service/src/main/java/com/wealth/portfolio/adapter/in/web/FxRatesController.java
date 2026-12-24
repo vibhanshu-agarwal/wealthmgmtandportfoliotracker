@@ -1,8 +1,7 @@
 package com.wealth.portfolio.adapter.in.web;
 
-import com.wealth.portfolio.application.FxProperties;
-import com.wealth.portfolio.application.port.out.FxRateProvider;
-import com.wealth.portfolio.domain.FxRateUnavailableException;
+import com.wealth.portfolio.application.port.in.GetFxRates.FxRates;
+import com.wealth.portfolio.application.port.in.GetFxRates;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -10,18 +9,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.math.BigDecimal;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.regex.Pattern;
 
 import static com.wealth.portfolio.domain.PortfolioConstants.X_USER_ID_HEADER;
 
 /**
  * Rehearsal defect #4 — rates into the base currency for the Asset Picker's display-only
- * estimates, from the same shared {@link FxRateProvider} the holdings valuation uses
+ * estimates, from the same shared rate provider the holdings valuation uses
  * (dashboard-data-accuracy Requirement 5).
  *
  * <pre>
@@ -42,20 +37,15 @@ import static com.wealth.portfolio.domain.PortfolioConstants.X_USER_ID_HEADER;
 public class FxRatesController {
 
     static final int MAX_CURRENCIES = 64;
-    private static final Pattern ISO_CODE = Pattern.compile("[A-Z]{3}");
 
-    private final FxRateProvider fxRateProvider;
-    private final FxProperties fxProperties;
+    private final GetFxRates fxRates;
 
-    public FxRatesController(FxRateProvider fxRateProvider, FxProperties fxProperties) {
-        this.fxRateProvider = fxRateProvider;
-        this.fxProperties = fxProperties;
+    public FxRatesController(GetFxRates fxRates) {
+        this.fxRates = fxRates;
     }
 
-    public record FxRatesDto(String baseCurrency, Map<String, BigDecimal> rates) {}
-
     @GetMapping("/fx-rates")
-    public ResponseEntity<FxRatesDto> getRates(
+    public ResponseEntity<FxRates> getRates(
             @RequestHeader(X_USER_ID_HEADER) String userId,
             @RequestParam(name = "currencies", defaultValue = "") String currencies) {
         List<String> requested = Arrays.stream(currencies.split(","))
@@ -67,25 +57,6 @@ public class FxRatesController {
             return ResponseEntity.badRequest().build();
         }
 
-        String base = fxProperties.baseCurrency();
-        Map<String, BigDecimal> rates = new LinkedHashMap<>();
-        for (String currency : requested) {
-            rates.put(currency, rateOrNull(currency, base));
-        }
-        return ResponseEntity.ok(new FxRatesDto(base, rates));
-    }
-
-    private BigDecimal rateOrNull(String currency, String base) {
-        if (!ISO_CODE.matcher(currency).matches()) {
-            return null;
-        }
-        if (currency.equals(base)) {
-            return BigDecimal.ONE;
-        }
-        try {
-            return fxRateProvider.getRate(currency, base);
-        } catch (FxRateUnavailableException e) {
-            return null;
-        }
+        return ResponseEntity.ok(fxRates.toBase(requested));
     }
 }

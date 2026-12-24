@@ -1,5 +1,7 @@
 package com.wealth.portfolio.application.service.demo;
 
+import com.wealth.portfolio.domain.composition.HoldingSnapshot;
+import com.wealth.portfolio.adapter.out.persistence.PostgresDemoSeedLock;
 import com.wealth.portfolio.TestContainerImages;
 import com.wealth.portfolio.adapter.out.persistence.AssetHolding;
 import com.wealth.portfolio.adapter.out.persistence.AssetHoldingRepository;
@@ -211,7 +213,7 @@ class DemoPortfolioInitializerIT {
                              AND ((classid::bigint << 32) + objid::bigint) = ?
                         )
                         """)) {
-                    ps.setLong(1, DemoPortfolioInitializer.ADVISORY_LOCK_KEY);
+                    ps.setLong(1, PostgresDemoSeedLock.ADVISORY_LOCK_KEY);
                     try (ResultSet rs = ps.executeQuery()) {
                         rs.next();
                         lockHeldOnWriteConnection.set(rs.getBoolean(1));
@@ -271,7 +273,7 @@ class DemoPortfolioInitializerIT {
             other.setAutoCommit(false);
             try (PreparedStatement ps = other.prepareStatement(
                     "SELECT pg_try_advisory_xact_lock(?)")) {
-                ps.setLong(1, DemoPortfolioInitializer.ADVISORY_LOCK_KEY);
+                ps.setLong(1, PostgresDemoSeedLock.ADVISORY_LOCK_KEY);
                 try (ResultSet rs = ps.executeQuery()) {
                     rs.next();
                     return rs.getBoolean(1);
@@ -292,7 +294,17 @@ class DemoPortfolioInitializerIT {
         Set<String> desiredTickers = desired.stream().map(DesiredHolding::ticker).collect(Collectors.toSet());
         Set<String> actualTickers = holdings.stream().map(AssetHolding::getAssetTicker).collect(Collectors.toSet());
         assertThat(actualTickers).isEqualTo(desiredTickers);
-        assertThat(DemoPortfolioInitializer.matchesDesired(holdings, desired)).isTrue();
+        assertThat(DemoPortfolioInitializer.matchesDesired(
+                        holdings.stream()
+                                .map(h -> new HoldingSnapshot(
+                                        h.getAssetTicker(),
+                                        h.getQuantity(),
+                                        h.getAvgCostBasis(),
+                                        h.getCostBasisCurrency(),
+                                        h.getCostBasisSource(),
+                                        h.getCostBasisAsOf()))
+                                .toList(),
+                        desired)).isTrue();
         assertThat(holdings)
                 .allSatisfy(h -> {
                     assertThat(h.getCostBasisSource()).isEqualTo("SEED");

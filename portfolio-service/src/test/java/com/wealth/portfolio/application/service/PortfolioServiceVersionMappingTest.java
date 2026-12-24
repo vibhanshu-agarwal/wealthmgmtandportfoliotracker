@@ -1,5 +1,10 @@
 package com.wealth.portfolio.application.service;
 
+import java.util.Optional;
+import java.time.Clock;
+import jakarta.persistence.EntityManager;
+import com.wealth.portfolio.application.port.out.ValuationStore;
+import com.wealth.portfolio.adapter.out.persistence.JpaPortfolioStore;
 import com.wealth.portfolio.adapter.in.web.PortfolioResponse;
 import com.wealth.portfolio.adapter.out.persistence.Portfolio;
 import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
@@ -17,6 +22,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -34,9 +40,13 @@ class PortfolioServiceVersionMappingTest {
     @BeforeEach
     void setUp() {
         service = new PortfolioService(
-                portfolioRepository,
-                jdbcTemplate,
-                userRepository,
+                new JpaPortfolioStore(
+                        portfolioRepository,
+                        userRepository,
+                        jdbcTemplate,
+                        mock(EntityManager.class),
+                        Clock.systemUTC()),
+                mock(ValuationStore.class),
                 fxRateProvider,
                 new FxProperties("USD", null, null, null),
                 com.wealth.portfolio.application.AssetPriceFreshnessProperties.defaults());
@@ -52,7 +62,8 @@ class PortfolioServiceVersionMappingTest {
         setField(portfolio, "createdAt", java.time.Instant.parse("2026-08-25T00:00:00Z"));
         when(portfolioRepository.findByUserId(USER_ID)).thenReturn(List.of(portfolio));
 
-        List<PortfolioResponse> responses = service.getByUserId(USER_ID);
+        List<PortfolioResponse> responses =
+                service.getByUserId(USER_ID).stream().map(PortfolioResponse::from).toList();
 
         assertThat(responses).hasSize(1);
         assertThat(responses.getFirst().version()).isEqualTo(5L);
@@ -70,11 +81,26 @@ class PortfolioServiceVersionMappingTest {
         setField(portfolio, "updatedAt", entityUpdatedAt);
         when(portfolioRepository.findByUserId(USER_ID)).thenReturn(List.of(portfolio));
 
-        List<PortfolioResponse> responses = service.getByUserId(USER_ID);
+        List<PortfolioResponse> responses =
+                service.getByUserId(USER_ID).stream().map(PortfolioResponse::from).toList();
 
         assertThat(responses).hasSize(1);
         assertThat(responses.getFirst().updatedAt()).isEqualTo(entityUpdatedAt);
         assertThat(responses.getFirst().updatedAt()).isNotEqualTo(responses.getFirst().createdAt());
+    }
+
+    @Test
+    void versionLookupsReturnTheSavedVersionAndZeroWhenAbsent() {
+        UUID portfolioId = UUID.fromString("11111111-2222-3333-4444-555555555555");
+        Portfolio portfolio = new Portfolio(USER_ID);
+        setField(portfolio, "version", 5L);
+        when(portfolioRepository.findByUserId(USER_ID)).thenReturn(List.of(portfolio));
+        when(portfolioRepository.findById(portfolioId)).thenReturn(Optional.of(portfolio));
+
+        assertThat(service.byUserId(USER_ID)).isEqualTo(5L);
+        assertThat(service.byPortfolioId(portfolioId)).isEqualTo(5L);
+        assertThat(service.byUserId("someone-else")).isZero();
+        assertThat(service.byPortfolioId(UUID.randomUUID())).isZero();
     }
 
     private static void setField(Object target, String name, Object value) {

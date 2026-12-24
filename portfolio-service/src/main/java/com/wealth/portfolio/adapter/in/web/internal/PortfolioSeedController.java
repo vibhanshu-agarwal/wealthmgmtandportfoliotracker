@@ -1,7 +1,7 @@
 package com.wealth.portfolio.adapter.in.web.internal;
 
-import com.wealth.portfolio.application.service.demo.PortfolioSeedService.SeedResult;
-import com.wealth.portfolio.application.service.demo.PortfolioSeedService;
+import com.wealth.portfolio.application.port.in.SeedPortfolio.SeedResult;
+import com.wealth.portfolio.application.port.in.SeedPortfolio;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,10 +25,10 @@ public class PortfolioSeedController {
     /** Fixed UUID of the E2E test user (see V10__Seed_E2E_Test_User.sql). */
     private static final String E2E_USER_ID = "00000000-0000-0000-0000-000000000e2e";
 
-    private final PortfolioSeedService seedService;
+    private final SeedPortfolio seedPortfolio;
 
-    public PortfolioSeedController(PortfolioSeedService seedService) {
-        this.seedService = seedService;
+    public PortfolioSeedController(SeedPortfolio seedPortfolio) {
+        this.seedPortfolio = seedPortfolio;
     }
 
     /**
@@ -53,7 +53,7 @@ public class PortfolioSeedController {
     @PostMapping("/seed")
     public ResponseEntity<Map<String, Object>> seed(
             @Valid @RequestBody PortfolioSeedRequest request) {
-        SeedResult result = seedService.seed(E2E_USER_ID, request.expectedVersion());
+        SeedResult result = seedPortfolio.seed(E2E_USER_ID, request.expectedVersion());
         UUID portfolioId = result.portfolioId();
         return ResponseEntity.ok(Map.of(
                 "userId", E2E_USER_ID,

@@ -1,12 +1,12 @@
 package com.wealth.portfolio.application.service;
 
-import com.wealth.portfolio.adapter.in.web.AssetPriceFreshnessDto;
-import com.wealth.portfolio.adapter.in.web.PortfolioResponse;
-import com.wealth.portfolio.adapter.in.web.PortfolioSummaryDto;
-import com.wealth.portfolio.adapter.out.persistence.Portfolio;
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
-import com.wealth.portfolio.adapter.out.persistence.UserRepository;
-import com.wealth.portfolio.adapter.out.persistence.UtcTimestamps;
+import com.wealth.portfolio.domain.composition.StoredPortfolio;
+import com.wealth.portfolio.application.port.out.ValuationStore;
+import com.wealth.portfolio.application.port.out.PortfolioStore;
+import com.wealth.portfolio.application.port.in.PortfolioSummary;
+import com.wealth.portfolio.application.port.in.GetPortfolioVersion;
+import com.wealth.portfolio.application.port.in.GetPortfolioSummary;
+import com.wealth.portfolio.application.port.in.GetPortfolios;
 import com.wealth.portfolio.application.AssetPriceFreshnessProperties;
 import com.wealth.portfolio.application.FxProperties;
 import com.wealth.portfolio.application.port.out.FxRateProvider;
@@ -24,79 +24,63 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 
 @Service
-public class PortfolioService {
+public class PortfolioService
+    implements GetPortfolios, GetPortfolioSummary, GetPortfolioVersion {
 
   private static final Logger log = LoggerFactory.getLogger(PortfolioService.class);
 
-  private final PortfolioRepository portfolioRepository;
-  private final JdbcTemplate jdbcTemplate;
-  private final UserRepository userRepository;
+  private final PortfolioStore portfolioStore;
+  private final ValuationStore valuationStore;
   private final FxRateProvider fxRateProvider;
   private final FxProperties fxProperties;
   private final AssetPriceFreshnessProperties freshnessProperties;
 
   public PortfolioService(
-      PortfolioRepository portfolioRepository,
-      JdbcTemplate jdbcTemplate,
-      UserRepository userRepository,
+      PortfolioStore portfolioStore,
+      ValuationStore valuationStore,
       FxRateProvider fxRateProvider,
       FxProperties fxProperties,
       AssetPriceFreshnessProperties freshnessProperties) {
-    this.portfolioRepository = portfolioRepository;
-    this.jdbcTemplate = jdbcTemplate;
-    this.userRepository = userRepository;
+    this.portfolioStore = portfolioStore;
+    this.valuationStore = valuationStore;
     this.fxRateProvider = fxRateProvider;
     this.fxProperties = fxProperties;
     this.freshnessProperties = freshnessProperties;
   }
 
-  // Task 1.3 verified: @Transactional(readOnly = true) keeps the JPA session open so
-  // getHoldings() on each Portfolio entity is hydrated before the session closes.
+  // Task 1.3 verified: @Transactional(readOnly = true) keeps the JPA session open while the
+  // store reads the holdings of each portfolio.
+  @Override
   @Transactional(readOnly = true)
-  public List<PortfolioResponse> getByUserId(String userId) {
+  public List<StoredPortfolio> getByUserId(String userId) {
     requireUserExists(userId);
-    return portfolioRepository.findByUserId(userId).stream().map(this::toResponse).toList();
+    return portfolioStore.findByUserId(userId);
   }
 
+  @Override
+  public long byUserId(String userId) {
+    return portfolioStore.findVersionByUserId(userId).orElse(0L);
+  }
+
+  @Override
+  public long byPortfolioId(UUID portfolioId) {
+    return portfolioStore.findVersionById(portfolioId).orElse(0L);
+  }
+
+  @Override
   @Transactional(readOnly = true)
-  public PortfolioSummaryDto getSummary(String userId) {
+  public PortfolioSummary getSummary(String userId) {
     requireUserExists(userId);
 
     String baseCurrency = fxProperties.baseCurrency();
 
     // Fetch per-row holding data including each asset's quote currency
-    List<HoldingValuationRow> rows =
-        jdbcTemplate.query(
-            """
-                SELECT h.asset_ticker,
-                       h.quantity,
-                       mp.current_price,
-                       mp.quote_currency,
-                       mp.ticker IS NOT NULL AS price_row_present,
-                       mp.observed_at
-                FROM asset_holdings h
-                JOIN portfolios p ON p.id = h.portfolio_id
-                LEFT JOIN market_prices mp ON mp.ticker = h.asset_ticker
-                WHERE p.user_id = ?
-                """,
-            (rs, i) -> {
-              // UTC wall-clock column; read zone-independently (UtcTimestamps).
-              Instant observed = UtcTimestamps.readUtc(rs, "observed_at");
-              return new HoldingValuationRow(
-                  rs.getString("asset_ticker"),
-                  rs.getBigDecimal("quantity"),
-                  rs.getBigDecimal("current_price"),
-                  rs.getString("quote_currency"),
-                  rs.getBoolean("price_row_present"),
-                  observed);
-            },
-            userId);
+    List<HoldingValuationRow> rows = valuationStore.holdingRows(userId);
 
     Duration threshold = freshnessProperties.threshold();
     Instant now = Instant.now();
@@ -154,17 +138,17 @@ public class PortfolioService {
       totalValue = totalValue.add(holdingValue);
     }
 
-    var portfolios = portfolioRepository.findByUserId(userId);
-    int totalHoldings = portfolios.stream().mapToInt(p -> p.getHoldings().size()).sum();
+    var portfolios = portfolioStore.findByUserId(userId);
+    int totalHoldings = portfolios.stream().mapToInt(p -> p.holdings().size()).sum();
 
-    return new PortfolioSummaryDto(
+    return new PortfolioSummary(
         userId,
         portfolios.size(),
         totalHoldings,
         totalValue,
         baseCurrency,
         partialValuation,
-        new AssetPriceFreshnessDto(
+        new PortfolioSummary.Freshness(
             overall,
             oldestKnown,
             staleHoldings,
@@ -180,12 +164,12 @@ public class PortfolioService {
     // row, which is sufficient to confirm the caller is a known user.
     // If the userId has no portfolios, getByUserId returns an empty list (not a 404).
     // The 404 path is preserved only for explicit user-not-found semantics via email lookup.
-    boolean exists = portfolioRepository.existsByUserId(userId);
+    boolean exists = portfolioStore.existsByUserId(userId);
     if (!exists) {
       // Check if there is a user record with this id as a UUID (legacy UUID-format sub claims)
       try {
         UUID uuid = UUID.fromString(userId);
-        if (!userRepository.existsById(uuid)) {
+        if (!portfolioStore.userExists(uuid)) {
           throw new UserNotFoundException(userId);
         }
       } catch (IllegalArgumentException ex) {
@@ -194,37 +178,5 @@ public class PortfolioService {
         log.debug("UserId '{}' is not a valid UUID format: {}", userId, ex.getMessage());
       }
     }
-  }
-
-  /**
-   * Maps a loaded portfolio entity to the wire DTO. Caller must keep the persistence session open
-   * through holdings hydration; typically invoked from the same read-write transaction that wrote
-   * the portfolio (e.g. {@code DemoResetService}).
-   */
-  public PortfolioResponse toPortfolioResponse(Portfolio portfolio) {
-    portfolio.getHoldings().size();
-    return toResponse(portfolio);
-  }
-
-  // Task 1.3 verified: streams the live holdings collection (returned by Portfolio.getHoldings()
-  // after task 1.2 fix) and maps each AssetHolding to a HoldingResponse DTO. The mapping is
-  // correct — no empty-array regression is possible as long as the session is open (guaranteed by
-  // the @Transactional(readOnly = true) on getByUserId above).
-  private PortfolioResponse toResponse(Portfolio portfolio) {
-    var holdings =
-        portfolio.getHoldings().stream()
-            .map(
-                h ->
-                    new PortfolioResponse.HoldingResponse(
-                        h.getId(), h.getAssetTicker(), h.getQuantity()))
-            .toList();
-
-    return new PortfolioResponse(
-        portfolio.getId(),
-        portfolio.getUserId(),
-        portfolio.getCreatedAt(),
-        portfolio.getUpdatedAt(),
-        portfolio.getVersion(),
-        holdings);
   }
 }

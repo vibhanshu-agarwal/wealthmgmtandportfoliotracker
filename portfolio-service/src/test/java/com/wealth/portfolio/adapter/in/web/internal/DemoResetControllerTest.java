@@ -1,6 +1,9 @@
 package com.wealth.portfolio.adapter.in.web.internal;
 
 import com.wealth.portfolio.application.service.demo.DemoResetService;
+import com.wealth.portfolio.domain.composition.StoredPortfolio;
+import com.wealth.portfolio.application.port.in.ResetDemoPortfolio;
+import com.wealth.portfolio.application.port.in.GetPortfolioVersion;
 
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
@@ -14,8 +17,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.wealth.portfolio.adapter.in.web.GlobalExceptionHandler;
-import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
-import com.wealth.portfolio.adapter.in.web.PortfolioResponse;
 import com.wealth.portfolio.domain.composition.PortfolioVersionConflictException;
 import java.time.Instant;
 import java.util.List;
@@ -37,16 +38,16 @@ class DemoResetControllerTest {
     private static final String KEY = "test-internal-key";
     private static final String PATH = "/api/internal/portfolio/demo-reset";
 
-    @Mock private DemoResetService demoResetService;
+    @Mock private ResetDemoPortfolio resetDemoPortfolio;
 
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc =
-                MockMvcBuilders.standaloneSetup(new DemoResetController(demoResetService))
+                MockMvcBuilders.standaloneSetup(new DemoResetController(resetDemoPortfolio))
                         .addFilter(new InternalApiKeyFilter(KEY))
-                        .setControllerAdvice(new GlobalExceptionHandler(mock(PortfolioRepository.class)))
+                        .setControllerAdvice(new GlobalExceptionHandler(mock(GetPortfolioVersion.class)))
                         .build();
     }
 
@@ -54,15 +55,15 @@ class DemoResetControllerTest {
     @ValueSource(strings = {"POST", "PUT"})
     void bothVerbsReachServiceWithBodyExpectedVersion(String method) throws Exception {
         UUID portfolioId = UUID.randomUUID();
-        PortfolioResponse response =
-                new PortfolioResponse(
+        StoredPortfolio response =
+                new StoredPortfolio(
                         portfolioId,
                         DemoResetService.DEMO_USER_ID,
                         Instant.parse("2020-01-01T00:00:00Z"),
                         Instant.parse("2020-01-02T00:00:00Z"),
                         8L,
                         List.of());
-        when(demoResetService.reset(8L)).thenReturn(response);
+        when(resetDemoPortfolio.reset(8L)).thenReturn(response);
 
         var request =
                 ("POST".equals(method) ? post(PATH) : put(PATH))
@@ -75,7 +76,7 @@ class DemoResetControllerTest {
                 .andExpect(jsonPath("$.version").value(8))
                 .andExpect(jsonPath("$.id").value(portfolioId.toString()));
 
-        verify(demoResetService, times(1)).reset(8L);
+        verify(resetDemoPortfolio, times(1)).reset(8L);
     }
 
     @Test
@@ -88,7 +89,7 @@ class DemoResetControllerTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("invalid_internal_api_key"));
 
-        verify(demoResetService, never()).reset(anyLong());
+        verify(resetDemoPortfolio, never()).reset(anyLong());
     }
 
     @Test
@@ -101,7 +102,7 @@ class DemoResetControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("missing_version"));
 
-        verify(demoResetService, never()).reset(anyLong());
+        verify(resetDemoPortfolio, never()).reset(anyLong());
     }
 
     @Test
@@ -113,15 +114,15 @@ class DemoResetControllerTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("invalid_internal_api_key"));
 
-        verify(demoResetService, never()).reset(anyLong());
+        verify(resetDemoPortfolio, never()).reset(anyLong());
     }
 
     @Test
     void blankConfiguredKeyFailsClosedWith503() throws Exception {
         MockMvc unconfigured =
-                MockMvcBuilders.standaloneSetup(new DemoResetController(demoResetService))
+                MockMvcBuilders.standaloneSetup(new DemoResetController(resetDemoPortfolio))
                         .addFilter(new InternalApiKeyFilter(""))
-                        .setControllerAdvice(new GlobalExceptionHandler(mock(PortfolioRepository.class)))
+                        .setControllerAdvice(new GlobalExceptionHandler(mock(GetPortfolioVersion.class)))
                         .build();
 
         unconfigured
@@ -133,7 +134,7 @@ class DemoResetControllerTest {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.error").value("internal_api_key_not_configured"));
 
-        verify(demoResetService, never()).reset(anyLong());
+        verify(resetDemoPortfolio, never()).reset(anyLong());
     }
 
     @Test
@@ -146,12 +147,12 @@ class DemoResetControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("invalid_version"));
 
-        verify(demoResetService, never()).reset(anyLong());
+        verify(resetDemoPortfolio, never()).reset(anyLong());
     }
 
     @Test
     void staleVersionPropagates409Envelope() throws Exception {
-        when(demoResetService.reset(2L)).thenThrow(new PortfolioVersionConflictException(7L));
+        when(resetDemoPortfolio.reset(2L)).thenThrow(new PortfolioVersionConflictException(7L));
 
         mockMvc.perform(
                         post(PATH)
