@@ -1,9 +1,12 @@
 package com.wealth.insight;
 
+import com.wealth.insight.application.port.out.AiInsightService;
+import com.wealth.insight.application.service.MarketDataService;
+import com.wealth.insight.domain.TickerSummary;
+import com.wealth.market.events.PriceUpdatedEvent;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.wealth.insight.dto.TickerSummary;
-import com.wealth.market.events.PriceUpdatedEvent;
 import java.math.BigDecimal;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;

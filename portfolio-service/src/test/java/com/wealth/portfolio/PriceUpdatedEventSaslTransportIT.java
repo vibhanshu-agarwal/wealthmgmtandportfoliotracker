@@ -3,7 +3,7 @@ package com.wealth.portfolio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.wealth.market.events.PriceUpdatedEvent;
-import com.wealth.portfolio.kafka.SaslPlainKafkaSupport;
+import com.wealth.portfolio.adapter.in.messaging.SaslPlainKafkaSupport;
 import com.wealth.portfolio.trace.KafkaTracePropagationProbe;
 import java.math.BigDecimal;
 import java.time.Duration;

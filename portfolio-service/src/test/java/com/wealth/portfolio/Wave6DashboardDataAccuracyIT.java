@@ -1,8 +1,10 @@
 package com.wealth.portfolio;
 
 import com.wealth.market.events.PriceUpdatedEvent;
-import com.wealth.portfolio.dto.PortfolioAnalyticsDto;
-import com.wealth.portfolio.dto.PortfolioAnalyticsDto.HoldingAnalyticsDto;
+import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto.HoldingAnalyticsDto;
+import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto;
+import com.wealth.portfolio.application.service.MarketPriceProjectionService;
+import com.wealth.portfolio.application.service.PortfolioAnalyticsService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -18,7 +20,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
-import com.wealth.portfolio.TestContainerImages;
 
 import java.math.BigDecimal;
 import java.time.Instant;

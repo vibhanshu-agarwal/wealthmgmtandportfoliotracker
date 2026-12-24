@@ -1,5 +1,6 @@
 package com.wealth.gateway;
 
+
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 
@@ -13,7 +14,7 @@ import java.util.Date;
  *
  * <p>Resides exclusively in {@code src/test/java} — never included in production artifacts.
  * Uses jjwt (testImplementation scope only) to build compact JWT strings that the
- * {@link JwtAuthenticationFilter} and Spring Security's ReactiveJwtDecoder accept as valid.
+ * {@code JwtAuthenticationFilter} and Spring Security's ReactiveJwtDecoder accept as valid.
  */
 public final class TestJwtFactory {
 

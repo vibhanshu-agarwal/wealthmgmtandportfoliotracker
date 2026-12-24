@@ -1,16 +1,16 @@
 package com.wealth.portfolio.pact;
 
-import com.wealth.portfolio.PortfolioRepository;
+import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
 
 import au.com.dius.pact.provider.junit5.PactVerificationContext;
 import au.com.dius.pact.provider.junitsupport.Provider;
 import au.com.dius.pact.provider.junitsupport.State;
 import au.com.dius.pact.provider.junitsupport.loader.PactFolder;
 import au.com.dius.pact.provider.spring.spring7.Spring7MockMvcTestTarget;
-import com.wealth.portfolio.GlobalExceptionHandler;
-import com.wealth.portfolio.PortfolioController;
-import com.wealth.portfolio.PortfolioResponse;
-import com.wealth.portfolio.PortfolioService;
+import com.wealth.portfolio.adapter.in.web.GlobalExceptionHandler;
+import com.wealth.portfolio.adapter.in.web.PortfolioController;
+import com.wealth.portfolio.adapter.in.web.PortfolioResponse;
+import com.wealth.portfolio.application.service.PortfolioService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.extension.ExtendWith;

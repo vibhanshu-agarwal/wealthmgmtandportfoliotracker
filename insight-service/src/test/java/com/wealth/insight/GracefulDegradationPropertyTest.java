@@ -1,8 +1,11 @@
 package com.wealth.insight;
 
 import com.wealth.catalog.SupportedCatalog;
-import com.wealth.insight.catalog.TickerCatalogService;
-import com.wealth.insight.dto.TickerSummary;
+import com.wealth.insight.adapter.in.web.InsightController;
+import com.wealth.insight.application.port.out.AiInsightService;
+import com.wealth.insight.application.service.MarketDataService;
+import com.wealth.insight.application.service.TickerCatalogService;
+import com.wealth.insight.domain.TickerSummary;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;

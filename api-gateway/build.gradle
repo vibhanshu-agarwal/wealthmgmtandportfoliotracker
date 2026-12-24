@@ -103,10 +103,10 @@ tasks.register('probeJar', Jar) {
     dependsOn tasks.named('classes')
     archiveFileName = 'probe.jar'
     from(sourceSets.main.output) {
-        include 'com/wealth/gateway/InternalApiKeyPresenceProbe.class'
+        include 'com/wealth/gateway/security/InternalApiKeyPresenceProbe.class'
     }
     manifest {
-        attributes 'Main-Class': 'com.wealth.gateway.InternalApiKeyPresenceProbe'
+        attributes 'Main-Class': 'com.wealth.gateway.security.InternalApiKeyPresenceProbe'
     }
 }
 
@@ -114,11 +114,11 @@ tasks.register('replicaTokenJar', Jar) {
     dependsOn tasks.named('classes')
     archiveFileName = 'replica-token.jar'
     from(sourceSets.main.output) {
-        include 'com/wealth/gateway/ReplicaTokenTool.class'
-        include 'com/wealth/gateway/ReplicaTokenFormula.class'
+        include 'com/wealth/gateway/demo/ReplicaTokenTool.class'
+        include 'com/wealth/gateway/demo/ReplicaTokenFormula.class'
     }
     manifest {
-        attributes 'Main-Class': 'com.wealth.gateway.ReplicaTokenTool'
+        attributes 'Main-Class': 'com.wealth.gateway.demo.ReplicaTokenTool'
     }
 }
 
@@ -162,9 +162,9 @@ tasks.register('jacocoRateLimitingCoverageCheck', JacocoCoverageVerification) {
     })
     classDirectories.setFrom(files(sourceSets.main.output.classesDirs).collect {
         fileTree(it) {
-            include 'com/wealth/gateway/GatewayRateLimitConfig.class',
-                    'com/wealth/gateway/RateLimitDenialResponseCustomizer.class',
-                    'com/wealth/gateway/RedisRateLimitStateLogger.class'
+            include 'com/wealth/gateway/ratelimit/GatewayRateLimitConfig.class',
+                    'com/wealth/gateway/ratelimit/RateLimitDenialResponseCustomizer.class',
+                    'com/wealth/gateway/ratelimit/RedisRateLimitStateLogger.class'
         }
     })
     sourceDirectories.setFrom(files('src/main/java'))

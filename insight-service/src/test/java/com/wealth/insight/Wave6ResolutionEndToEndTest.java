@@ -1,14 +1,19 @@
 package com.wealth.insight;
 
-import tools.jackson.databind.json.JsonMapper;
 import com.wealth.catalog.SupportedCatalog;
-import com.wealth.insight.catalog.TickerCatalogService;
-import com.wealth.insight.chat.ChatResponseBuilder;
-import com.wealth.insight.dto.TickerSummary;
-import com.wealth.insight.resolution.Intent;
-import com.wealth.insight.resolution.LlmResolution;
-import com.wealth.insight.resolution.LlmResolutionException;
-import com.wealth.insight.resolution.StubAssetResolutionClient;
+import com.wealth.insight.adapter.in.web.ChatController;
+import com.wealth.insight.adapter.in.web.GlobalExceptionHandler;
+import com.wealth.insight.adapter.out.ai.StubAssetResolutionClient;
+import com.wealth.insight.application.port.out.AiInsightService;
+import com.wealth.insight.application.service.ChatResolutionService;
+import com.wealth.insight.application.service.ChatResponseBuilder;
+import com.wealth.insight.application.service.MarketDataService;
+import com.wealth.insight.application.service.TickerCatalogService;
+import com.wealth.insight.domain.Intent;
+import com.wealth.insight.domain.LlmResolution;
+import com.wealth.insight.domain.LlmResolutionException;
+import com.wealth.insight.domain.TickerSummary;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

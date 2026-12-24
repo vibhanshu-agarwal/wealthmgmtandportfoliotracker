@@ -1,7 +1,6 @@
 package com.wealth.gateway.auth;
 
 import com.nimbusds.jose.JOSEException;
-import com.wealth.gateway.JwtSigner;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;

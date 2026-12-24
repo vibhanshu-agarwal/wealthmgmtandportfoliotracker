@@ -1,5 +1,14 @@
 package com.wealth.insight;
 
+import com.wealth.insight.adapter.in.messaging.InsightEventListener;
+import com.wealth.insight.adapter.in.web.ChatController;
+import com.wealth.insight.adapter.in.web.GlobalExceptionHandler;
+import com.wealth.insight.application.port.out.AiInsightService;
+import com.wealth.insight.application.service.ChatResponseBuilder;
+import com.wealth.insight.application.service.MarketDataService;
+import com.wealth.insight.domain.TickerSummary;
+import com.wealth.market.events.PriceUpdatedEvent;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
@@ -7,9 +16,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.wealth.insight.chat.ChatResponseBuilder;
-import com.wealth.insight.dto.TickerSummary;
-import com.wealth.market.events.PriceUpdatedEvent;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;

@@ -1,5 +1,6 @@
 package com.wealth.portfolio;
 
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Tag;
@@ -28,7 +29,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * (local) and {@code azureCaffeineCacheManager} (azure) become active.
  *
  * <p>{@code application-azure.yml} sets {@code spring.cache.type=none} so the
- * {@link CacheConfig} Caffeine bean is authoritative in production. Tests use the
+ * {@code CacheConfig} Caffeine bean is authoritative in production. Tests use the
  * same setting via the active {@code azure} profile.
  *
  * <p>The required infrastructure properties that {@code application-local.yml} would

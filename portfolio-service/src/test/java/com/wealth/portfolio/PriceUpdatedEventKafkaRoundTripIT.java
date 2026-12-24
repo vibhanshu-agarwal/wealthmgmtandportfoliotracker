@@ -1,5 +1,6 @@
 package com.wealth.portfolio;
 
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.wealth.market.events.PriceUpdatedEvent;
@@ -64,14 +65,14 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * the {@code __TypeId__} header market-data emits, without a cross-module test dependency.
  *
  * <p>Consumes through portfolio-service's production listener/deserializer stack
- * ({@link PortfolioKafkaConfig} + {@link PriceUpdatedEventListener}). Asserts:
+ * ({@code PortfolioKafkaConfig} + {@code PriceUpdatedEventListener}). Asserts:
  * <ul>
  *   <li>{@code market_prices} receives {@code current_price} and {@code quote_currency}</li>
  *   <li>{@code market_price_history} receives {@code observed_at} (millisecond-truncated) and
  *       {@code price} — the enriched temporal field portfolio actually persists</li>
  *   <li>{@code previousReferencePrice}/{@code previousReferenceAt} are intentionally not asserted;
  *       portfolio does not persist them</li>
- *   <li>Listener-level {@link com.wealth.portfolio.kafka.MalformedEventException} routes to
+ *   <li>Listener-level {@link com.wealth.portfolio.adapter.in.messaging.MalformedEventException} routes to
  *       {@code market-prices.DLT} (distinct from unit-level deserializer rejection in 6.2)</li>
  * </ul>
  */

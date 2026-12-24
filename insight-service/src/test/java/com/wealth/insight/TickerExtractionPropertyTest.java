@@ -1,8 +1,9 @@
 package com.wealth.insight;
 
-import com.wealth.insight.catalog.TickerCatalogService;
-import com.wealth.insight.chat.ChatResponseBuilder;
-import com.wealth.insight.resolution.StubAssetResolutionClient;
+import com.wealth.insight.adapter.out.ai.StubAssetResolutionClient;
+import com.wealth.insight.application.service.ChatResolutionService;
+import com.wealth.insight.application.service.ChatResponseBuilder;
+import com.wealth.insight.application.service.TickerCatalogService;
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
 import net.jqwik.api.ForAll;

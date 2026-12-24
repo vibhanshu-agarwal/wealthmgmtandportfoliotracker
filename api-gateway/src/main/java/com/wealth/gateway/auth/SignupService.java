@@ -1,6 +1,5 @@
 package com.wealth.gateway.auth;
 
-import com.wealth.gateway.JwtSigner;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.support.TransactionTemplate;

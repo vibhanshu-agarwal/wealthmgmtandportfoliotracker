@@ -1,5 +1,7 @@
 package com.wealth.gateway;
 
+import com.wealth.gateway.security.JwtDecoderConfig;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.lang.reflect.Method;

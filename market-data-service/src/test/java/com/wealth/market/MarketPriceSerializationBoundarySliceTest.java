@@ -1,5 +1,9 @@
 package com.wealth.market;
 
+import com.wealth.market.adapter.in.web.MarketPriceController;
+import com.wealth.market.adapter.out.persistence.AssetPriceRepository;
+import com.wealth.market.application.service.MarketPriceService;
+import com.wealth.market.domain.AssetPrice;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;

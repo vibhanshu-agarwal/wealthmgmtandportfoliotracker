@@ -1,7 +1,11 @@
 package com.wealth.portfolio;
 
 import com.wealth.market.events.PriceUpdatedEvent;
-import com.wealth.portfolio.dto.PortfolioAnalyticsDto;
+import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto;
+import com.wealth.portfolio.application.service.MarketPriceProjectionService;
+import com.wealth.portfolio.application.service.PortfolioAnalyticsService;
+import com.wealth.portfolio.application.service.PortfolioService;
+import com.wealth.portfolio.domain.ObservationConflictException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

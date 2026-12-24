@@ -1,8 +1,9 @@
 package com.wealth.insight;
 
-import com.wealth.insight.catalog.TickerCatalogService;
-import com.wealth.insight.chat.ChatResponseBuilder;
-import com.wealth.insight.resolution.StubAssetResolutionClient;
+import com.wealth.insight.adapter.out.ai.StubAssetResolutionClient;
+import com.wealth.insight.application.service.ChatResolutionService;
+import com.wealth.insight.application.service.ChatResponseBuilder;
+import com.wealth.insight.application.service.TickerCatalogService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

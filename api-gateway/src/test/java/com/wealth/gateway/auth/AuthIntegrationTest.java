@@ -1,9 +1,8 @@
 package com.wealth.gateway.auth;
 
-import com.nimbusds.jose.JOSEException;
-import com.wealth.gateway.JwtSigner;
 import com.wealth.gateway.TestContainerImages;
 import com.wealth.gateway.TestJwtFactory;
+import com.nimbusds.jose.JOSEException;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;

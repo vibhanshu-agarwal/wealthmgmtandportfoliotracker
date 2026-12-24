@@ -1,7 +1,5 @@
 package com.wealth.gateway.auth;
 
-import com.wealth.gateway.JwtSigner;
-import com.wealth.gateway.LoginDtos;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;

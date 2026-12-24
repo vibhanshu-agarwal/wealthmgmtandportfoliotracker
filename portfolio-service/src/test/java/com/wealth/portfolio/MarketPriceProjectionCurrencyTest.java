@@ -2,6 +2,9 @@ package com.wealth.portfolio;
 
 import com.wealth.catalog.SupportedCatalog;
 import com.wealth.market.events.PriceUpdatedEvent;
+import com.wealth.portfolio.application.service.MarketPriceProjectionService;
+import com.wealth.portfolio.application.service.PriceProjectionSignals;
+import com.wealth.portfolio.domain.RejectedPriceEventException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

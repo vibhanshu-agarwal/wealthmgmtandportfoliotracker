@@ -3,7 +3,7 @@ package com.wealth.portfolio;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.wealth.portfolio.repair.PostgresRepairHarness;
+import com.wealth.portfolio.adapter.out.persistence.PostgresRepairHarness;
 import java.util.UUID;
 import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.BeforeAll;

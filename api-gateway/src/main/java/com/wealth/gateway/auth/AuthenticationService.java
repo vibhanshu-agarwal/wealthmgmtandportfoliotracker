@@ -1,6 +1,5 @@
 package com.wealth.gateway.auth;
 
-import com.wealth.gateway.JwtSigner;
 import org.springframework.dao.DataAccessException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import reactor.core.publisher.Mono;
@@ -31,7 +30,7 @@ public class AuthenticationService {
         this.jwtSigner = jwtSigner;
     }
 
-    public Mono<LoginResponse> authenticate(com.wealth.gateway.LoginDtos.LoginRequest req) {
+    public Mono<LoginResponse> authenticate(com.wealth.gateway.auth.LoginDtos.LoginRequest req) {
         // Req 3.9: reject blank/missing fields with the Uniform_Auth_Error BEFORE any hashing —
         // no hasher call, no mint.
         if (isBlank(req.email()) || isBlank(req.password())) {

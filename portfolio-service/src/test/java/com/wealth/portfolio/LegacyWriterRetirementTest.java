@@ -1,5 +1,9 @@
 package com.wealth.portfolio;
 
+import com.wealth.portfolio.adapter.in.web.GlobalExceptionHandler;
+import com.wealth.portfolio.adapter.in.web.PortfolioController;
+import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
+import com.wealth.portfolio.application.service.PortfolioService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

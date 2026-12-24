@@ -1,6 +1,9 @@
 package com.wealth.portfolio;
 
 import com.wealth.market.events.PriceUpdatedEvent;
+import com.wealth.portfolio.application.service.MarketPriceProjectionService;
+import com.wealth.portfolio.application.service.PriceProjectionSignals;
+import com.wealth.portfolio.domain.ObservationConflictException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;

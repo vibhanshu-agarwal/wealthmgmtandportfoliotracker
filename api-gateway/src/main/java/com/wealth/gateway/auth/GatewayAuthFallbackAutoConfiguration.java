@@ -1,6 +1,5 @@
 package com.wealth.gateway.auth;
 
-import com.wealth.gateway.LoginDtos;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
@@ -13,7 +12,7 @@ import reactor.core.publisher.Mono;
  * {@code ApiGatewayApplication}'s Req 2.5 comment: those profiles never set a datasource and
  * never should).
  *
- * <p>{@code com.wealth.gateway.AuthController} (Task 5, new-user-signup-profile)
+ * <p>{@code com.wealth.gateway.auth.AuthController} (Task 5, new-user-signup-profile)
  * unconditionally constructor-requires both services. Without this fallback, any profile
  * lacking a datasource fails to boot the entire gateway at context refresh
  * ({@code NoSuchBeanDefinitionException}) — taking every route (portfolio, market-data,

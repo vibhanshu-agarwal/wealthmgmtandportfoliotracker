@@ -1,5 +1,6 @@
 package com.wealth.portfolio;
 
+
 import com.wealth.market.events.PriceUpdatedEvent;
 import org.apache.kafka.common.errors.SerializationException;
 import org.junit.jupiter.api.AfterEach;

@@ -1,22 +1,23 @@
 package com.wealth.insight;
 
+import com.wealth.insight.adapter.in.web.ChatRequest;
+import com.wealth.insight.adapter.in.web.ChatResponse;
+import com.wealth.insight.adapter.out.ai.StubAssetResolutionClient;
+import com.wealth.insight.application.port.out.AssetResolutionClient;
+import com.wealth.insight.application.service.ChatResolutionService;
+import com.wealth.insight.application.service.ChatResponseBuilder;
+import com.wealth.insight.application.service.TickerCatalogService;
+import com.wealth.insight.domain.CatalogEntry;
+import com.wealth.insight.domain.CompactCatalog;
+import com.wealth.insight.domain.Intent;
+import com.wealth.insight.domain.LlmResolution;
+import com.wealth.insight.domain.LlmResolutionException.Kind;
+import com.wealth.insight.domain.LlmResolutionException;
+import com.wealth.insight.domain.Outcome;
+import com.wealth.insight.domain.ResolutionOutcome;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.wealth.insight.catalog.CatalogEntry;
-import com.wealth.insight.catalog.CompactCatalog;
-import com.wealth.insight.catalog.TickerCatalogService;
-import com.wealth.insight.chat.ChatResponseBuilder;
-import com.wealth.insight.dto.ChatRequest;
-import com.wealth.insight.dto.ChatResponse;
-import com.wealth.insight.resolution.AssetResolutionClient;
-import com.wealth.insight.resolution.Intent;
-import com.wealth.insight.resolution.LlmResolution;
-import com.wealth.insight.resolution.LlmResolutionException;
-import com.wealth.insight.resolution.LlmResolutionException.Kind;
-import com.wealth.insight.resolution.Outcome;
-import com.wealth.insight.resolution.ResolutionOutcome;
-import com.wealth.insight.resolution.StubAssetResolutionClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -44,7 +45,7 @@ import static org.mockito.Mockito.when;
  * exact canonical symbols and catalog-derived stem/pair forms; natural-language names and
  * arbitrary uppercase tokens yield clarification; comparison guard is preserved.
  *
- * <p>Task 10 — Controller wiring: confirms all outcome paths through {@link ChatController}
+ * <p>Task 10 — Controller wiring: confirms all outcome paths through {@code ChatController}
  * return HTTP 200 with a non-empty assistant message (via mocked service delegation).
  *
  * <p>Task 11 — Structured logging: verifies the single log line per request includes all

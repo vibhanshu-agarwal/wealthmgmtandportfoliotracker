@@ -1,6 +1,7 @@
 package com.wealth.gateway;
 
 import com.wealth.gateway.auth.AuthenticationService;
+import com.wealth.gateway.auth.LoginDtos;
 import com.wealth.gateway.auth.LoginResponse;
 import com.wealth.gateway.auth.SignupService;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,7 +32,7 @@ import static org.mockito.Mockito.when;
  *
  * <p>F2 safety mechanism: {@code api-gateway} must start cleanly on Boot 4.1 +
  * Spring Cloud {@code 2025.1.2} with routing, JWT validation, and rate-limit wiring intact.
- * Redis-backed {@code RequestRateLimiter} behaviour is covered in {@link RateLimitingIntegrationTest}.
+ * Redis-backed {@code RequestRateLimiter} behaviour is covered in {@code RateLimitingIntegrationTest}.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("aws")
@@ -41,7 +42,7 @@ import static org.mockito.Mockito.when;
         "management.tracing.export.enabled=false",
         "management.otlp.metrics.export.enabled=false"
 })
-class GatewayBootContractTest {
+public class GatewayBootContractTest {
 
     // AuthController (com.wealth.gateway) now constructor-injects AuthenticationService/
     // SignupService (Task 5, new-user-signup-profile). Those beans only exist where

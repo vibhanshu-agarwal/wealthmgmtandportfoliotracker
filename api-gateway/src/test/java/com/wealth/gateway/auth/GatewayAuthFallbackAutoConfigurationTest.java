@@ -2,7 +2,6 @@ package com.wealth.gateway.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.wealth.gateway.JwtSigner;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.context.ConfigurationPropertiesAutoConfiguration;

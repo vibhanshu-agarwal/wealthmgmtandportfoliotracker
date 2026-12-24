@@ -1,6 +1,5 @@
 package com.wealth.gateway.auth;
 
-import com.wealth.gateway.JwtSigner;
 import com.zaxxer.hikari.HikariDataSource;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
