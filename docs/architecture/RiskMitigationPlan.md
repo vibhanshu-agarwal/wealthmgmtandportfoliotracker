@@ -16,7 +16,7 @@ this register mirrors those dispositions and creates no new required demo gate.
   and subject injection, distributed rate limits and guarded B2 composition/reset paths.
 - Versioned atomic holdings replacement, decimal/catalog validation and conflict rejection.
 - Portfolio timestamp-aware latest-price projection, conflicting tuple rejection, history
-  deduplication and daily chart selection; portfolio retry/DLT handling.
+  deduplication and daily chart selection; retries and a dead-letter topic in both price consumers.
 - Catalog/provider-symbol mapping and stored-price reads separated from the scheduled Yahoo
   refresh Job. Provider misses retain unavailable/stale state rather than inventing a price.
 - HTTP Pact, property/integration/architecture tests and assembled Compose E2E in their selected
@@ -47,7 +47,7 @@ and the [service flows](../e2e-flows/).
 | Actuator assurance | Gateway hardening is deployed; health-only public access is configured | [Actuator follow-ups](../todos/backlog/unauthenticated-actuator-exposure/README.md) remain OPEN for accepted live-negative evidence, other services and guard disposition. This is not a new claim of public actuator exposure. |
 | History/FX interpretation | Latest daily rows avoid duplicate spikes; stored-window trends are labelled | Current quantities/current FX and synthetic fallbacks are not cash-flow-adjusted return history. FX-pair semantics and accepted validation gaps remain open as recorded. |
 | Analytics cache after edits | Profile-dependent 30-second cache | Immediate eviction is not established; preserve the known accepted stale-cache limitation instead of declaring it fixed. |
-| AI accuracy/latency | Real Azure/Bedrock adapters, source labels, caches and unavailable/fallback paths | Bulk summary does not call AI; source may be cached. Label/number agreement does not establish invocation provenance, resolver quality or model-text truth. |
+| AI accuracy/latency | Real Azure/Bedrock adapters, source labels, caches and unavailable/fallback paths; a 10-second limit and a shared circuit breaker for Azure OpenAI | Bulk summary does not call AI; source may be cached. Label/number agreement does not establish invocation provenance, resolver quality or model-text truth. |
 | Cold starts and capacity | Scale-to-zero plus reviewed demo warm-up/keep-alive; gateway rate limits | Warm evidence is not an SLA or sustained-load baseline. Limiter fail-open can expose costs; no arbitrary replica/schedule change follows. |
 | Observability/privacy | Instrumentation, sanitizing shared module and approved manual allowance audit | Source wiring is not verified export, complete sanitization, automatic lag alerting or a hard bill cap. Preserve private raw evidence. |
 | Environment parity/recovery | Compose/Testcontainers and retained provider-specific deployment roots | Single-broker local tests do not prove cloud failover or ready AWS rollback. Reattest migrations/identities/revisions before recovery. |
