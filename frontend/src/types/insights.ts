@@ -39,7 +39,7 @@ export type MarketSummaryResponse = Record<string, TickerSummary>;
 // ── Chat ─────────────────────────────────────────────────────────────────────
 
 /**
- * Mirrors {@code com.wealth.insight.adapter.in.web.ChatRequest}.
+ * Mirrors {@code com.wealth.insight.application.port.in.ChatRequest}.
  *
  * @field message user's natural-language question (required)
  * @field ticker  explicit ticker symbol (optional — overrides extraction from message)
@@ -50,7 +50,7 @@ export interface ChatRequest {
 }
 
 /**
- * Mirrors {@code com.wealth.insight.adapter.in.web.ChatResponse}.
+ * Mirrors {@code com.wealth.insight.application.port.in.ChatResponse}.
  *
  * @field response conversational plain-text wrapping the insight data
  */

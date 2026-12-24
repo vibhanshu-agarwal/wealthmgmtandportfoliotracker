@@ -25,7 +25,7 @@ com.wealth.<service>
 └── config                 wires the parts together
 ```
 
-`HexagonalArchitectureTest`, an ArchUnit test, fails the build when a layer uses something it must not. `market-data-service` has all its ports and that test. `insight-service` and `portfolio-service` get theirs in one pull request each. Until then their layout is only a convention: they have a few outbound ports (`AiInsightService`, `AssetResolutionClient`, `FxRateProvider`), but no inbound ones, and several use cases still call database and Redis classes directly.
+`HexagonalArchitectureTest`, an ArchUnit test, fails the build when a layer uses something it must not. `market-data-service` and `insight-service` have all their ports and that test. `portfolio-service` gets them in the next pull request. Until then its layout is only a convention: it has one outbound port (`FxRateProvider`) and no inbound ones, and several use cases still call database classes directly.
 
 ## 3. Why
 
