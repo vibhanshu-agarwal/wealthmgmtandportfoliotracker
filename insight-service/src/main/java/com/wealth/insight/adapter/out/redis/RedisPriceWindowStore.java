@@ -3,13 +3,20 @@ package com.wealth.insight.adapter.out.redis;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.redis.core.RedisOperations;
+import org.springframework.data.redis.core.SessionCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
@@ -86,50 +93,55 @@ public class RedisPriceWindowStore implements PriceWindowStore {
 
     @Override
     public PriceWindow load(String ticker) {
-        BigDecimal latestPrice = parsePrice(
-                redisTemplate.opsForValue().get(LATEST_KEY_PREFIX + ticker));
+        return window(read(ticker).iterator());
+    }
 
-        // Prefer the observation ZSET: each member is a distinct observedAt.
-        // Fall back to legacy history list if no observation ZSET exists (old-shape events).
-        String obsZsetKey  = OBS_KEY_PREFIX + ticker;
-        String obsPriceKey = OBS_PRICE_KEY_PREFIX + ticker;
-        Long obsCount = redisTemplate.opsForZSet().zCard(obsZsetKey);
-
-        if (obsCount != null && obsCount > 0) {
-            // Members are epoch-millisecond strings, oldest first
-            Set<String> obsMembers = redisTemplate.opsForZSet().range(obsZsetKey, 0, -1);
-            if (obsMembers != null && !obsMembers.isEmpty()) {
-                List<BigDecimal> priceHistory = new ArrayList<>();
-                for (String member : obsMembers) {
-                    // Prices are stored in the companion hash (not embedded in the member)
-                    Object raw = redisTemplate.opsForHash().get(obsPriceKey, member);
-                    BigDecimal parsed = parsePrice(raw != null ? raw.toString() : null);
-                    if (parsed != null) priceHistory.add(parsed);
-                }
-                // Reverse so newest is at index 0 (consistent with legacy history ordering)
-                Collections.reverse(priceHistory);
-
-                return new PriceWindow(latestPrice, priceHistory, true);
+    /**
+     * Sends all commands without waiting for each answer: one after another, 158 tickers took 12 seconds.
+     * A pipeline opens a connection of its own, so a single ticker is not worth one.
+     */
+    @Override
+    public Map<String, PriceWindow> loadAll(Collection<String> tickers) {
+        Iterator<Object> answers = redisTemplate.executePipelined(new SessionCallback<Object>() {
+            @Override
+            public <K, V> Object execute(RedisOperations<K, V> operations) {
+                tickers.forEach(RedisPriceWindowStore.this::read);
+                return null;
             }
+        }).iterator();
+        Map<String, PriceWindow> windows = new LinkedHashMap<>();
+        for (String ticker : tickers) {
+            windows.put(ticker, window(answers));
         }
+        return windows;
+    }
 
-        // Fallback: legacy history list (old-shape events without observedAt)
-        List<String> rawHistory = redisTemplate.opsForList()
-                .range(HISTORY_KEY_PREFIX + ticker, 0, WINDOW_SIZE - 1);
+    /** In a pipeline these answers are still empty: {@code executePipelined} returns them, in the same order. */
+    private List<Object> read(String ticker) {
+        return Arrays.asList(
+                redisTemplate.opsForValue().get(LATEST_KEY_PREFIX + ticker),
+                redisTemplate.opsForZSet().range(OBS_KEY_PREFIX + ticker, 0, -1),
+                redisTemplate.opsForHash().entries(OBS_PRICE_KEY_PREFIX + ticker),
+                redisTemplate.opsForList().range(HISTORY_KEY_PREFIX + ticker, 0, WINDOW_SIZE - 1));
+    }
 
-        if (rawHistory == null || rawHistory.isEmpty()) {
-            return new PriceWindow(latestPrice, Collections.emptyList(), false);
+    /** Takes the four answers of {@link #read}. */
+    @SuppressWarnings("unchecked")
+    private PriceWindow window(Iterator<Object> answers) {
+        BigDecimal latestPrice = parsePrice((String) answers.next());
+        Set<String> times = (Set<String>) answers.next(); // epoch milliseconds, oldest first
+        Map<String, String> priceByTime = (Map<String, String>) answers.next();
+        List<String> history = (List<String>) answers.next(); // newest first
+
+        // Prefer the dated observations. The history is for a ticker whose events carry no time
+        boolean observed = !times.isEmpty();
+        List<BigDecimal> prices = new ArrayList<>();
+        for (String price : observed ? times.stream().map(priceByTime::get).toList() : history) {
+            BigDecimal parsed = parsePrice(price);
+            if (parsed != null) prices.add(parsed);
         }
-
-        List<BigDecimal> priceHistory = new ArrayList<>();
-        for (String s : rawHistory) {
-            BigDecimal parsed = parsePrice(s);
-            if (parsed != null) {
-                priceHistory.add(parsed);
-            }
-        }
-
-        return new PriceWindow(latestPrice, priceHistory, false);
+        if (observed) Collections.reverse(prices);
+        return new PriceWindow(latestPrice, prices, observed);
     }
 
     /**

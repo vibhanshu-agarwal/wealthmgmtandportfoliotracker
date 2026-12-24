@@ -3,6 +3,7 @@ package com.wealth.insight.application.service;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,8 +35,15 @@ public class MarketDataService implements RecordPriceUpdate {
 
     /** Returns a summary of every recently updated ticker. One that cannot be read is left out. */
     public Map<String, TickerSummary> getMarketSummary() {
+        Set<String> tickers = priceWindows.recentTickers();
         Map<String, TickerSummary> summaries = new LinkedHashMap<>();
-        for (String ticker : priceWindows.recentTickers()) {
+        try {
+            priceWindows.loadAll(tickers).forEach((ticker, window) -> summaries.put(ticker, summary(ticker, window)));
+            return summaries;
+        } catch (Exception e) {
+            log.warn("Failed to read all tickers at once, reading them one by one: {}", e.getMessage());
+        }
+        for (String ticker : tickers) {
             try {
                 summaries.put(ticker, getTickerSummary(ticker));
             } catch (Exception e) {
@@ -47,7 +55,10 @@ public class MarketDataService implements RecordPriceUpdate {
 
     /** Returns a summary for a single ticker, or a summary with null latestPrice if no data exists. */
     public TickerSummary getTickerSummary(String ticker) {
-        PriceWindow window = priceWindows.load(ticker);
+        return summary(ticker, priceWindows.load(ticker));
+    }
+
+    private static TickerSummary summary(String ticker, PriceWindow window) {
         BigDecimal trend = window.observed() ? PriceTrend.percent(window.newestFirst()) : null;
         return new TickerSummary(ticker, window.latestPrice(), window.newestFirst(), trend, null);
     }

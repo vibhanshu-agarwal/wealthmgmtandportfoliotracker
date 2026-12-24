@@ -3,7 +3,9 @@ package com.wealth.insight.application.port.out;
 import com.wealth.market.events.PriceUpdatedEvent;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** Keeps the latest price and the most recent price observations of each ticker. */
@@ -16,6 +18,9 @@ public interface PriceWindowStore {
     Set<String> recentTickers();
 
     PriceWindow load(String ticker);
+
+    /** Reads all of them at once. Fails as a whole when one of them cannot be read. */
+    Map<String, PriceWindow> loadAll(Collection<String> tickers);
 
     /**
      * @param latestPrice null when the ticker has no price
