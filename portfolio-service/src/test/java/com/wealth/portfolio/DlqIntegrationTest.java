@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
@@ -25,9 +26,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -47,6 +52,8 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>Malformed events (blank ticker) are routed to {@code market-prices.DLT}
  *   <li>Valid events update the {@code market_prices} projection table
  *   <li>Deserialization failures (raw non-JSON bytes) are routed to {@code market-prices.DLT}
+ *   <li>The reader of {@code market-prices.DLT} logs any record and never sends it on
+ *   <li>Events that name a Java type outside the event package are rejected
  * </ul>
  *
  * <p>Run via: {@code ./gradlew :portfolio-service:integrationTest}
@@ -55,6 +62,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("local")
+@ExtendWith(OutputCaptureExtension.class)
 // This suite tests Kafka/DLQ transport mechanics with synthetic, non-catalog tickers (e.g.
 // "INTG_<random>") — catalog membership isn't the concern here (see SupportedAssetValidatorTest /
 // MarketPriceProjectionCurrencyTest for that). Explicitly hold the pre-cutover-checkpoint-9.8
@@ -201,9 +209,60 @@ class DlqIntegrationTest {
     Awaitility.await().atMost(AWAIT_TIMEOUT).until(() -> !pollDlt().isEmpty());
   }
 
+  @Test
+  void anUnreadableRecordIsLoggedAndNotSentOn(CapturedOutput output) throws Exception {
+    String key = "unreadable-" + UUID.randomUUID();
+    byte[] unreadable = (key + "\nforged line" + "x".repeat(600)).getBytes(StandardCharsets.UTF_8);
+    producer.send(new ProducerRecord<>(TOPIC, key, unreadable)).get();
+
+    assertThat(awaitDltRecord(key).value()).as("the original bytes").isEqualTo(unreadable);
+    // The trace probe of the tests reads the topic too, so there can be a second line.
+    Awaitility.await()
+        .atMost(AWAIT_TIMEOUT)
+        .untilAsserted(
+            () ->
+                assertThat(output.toString().lines().filter(l -> l.contains("payload=" + key)))
+                    .isNotEmpty()
+                    .allSatisfy(
+                        line ->
+                            assertThat(line)
+                                .contains(
+                                    "from=market-prices-0@",
+                                    "DeserializationException",
+                                    key + " forged line")
+                                .doesNotContain("x".repeat(500))));
+    assertThat(dltConsumer.listTopics()).doesNotContainKey(DLT_TOPIC + ".DLT");
+  }
+
+  @Test
+  void anEventOfAnUntrustedTypeIsRejected() throws Exception {
+    String ticker = "INTG_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+    byte[] json =
+        objectMapper.writeValueAsBytes(new PriceUpdatedEvent(ticker, new BigDecimal("250.00")));
+    var event = new ProducerRecord<>(TOPIC, ticker, json);
+    event.headers().add("__TypeId__", "java.io.File".getBytes(StandardCharsets.UTF_8));
+    producer.send(event).get();
+
+    var stackTrace = awaitDltRecord(ticker).headers().lastHeader(KafkaHeaders.DLT_EXCEPTION_STACKTRACE);
+    assertThat(new String(stackTrace.value(), StandardCharsets.UTF_8))
+        .contains("'java.io.File' is not in the trusted packages");
+  }
+
   // -------------------------------------------------------------------------
   // Helpers
   // -------------------------------------------------------------------------
+
+  private ConsumerRecord<String, byte[]> awaitDltRecord(String key) {
+    var found = new AtomicReference<ConsumerRecord<String, byte[]>>();
+    Awaitility.await()
+        .atMost(AWAIT_TIMEOUT)
+        .until(
+            () -> {
+              pollDlt().stream().filter(r -> key.equals(r.key())).forEach(found::set);
+              return found.get() != null;
+            });
+    return found.get();
+  }
 
   private List<ConsumerRecord<String, byte[]>> pollDlt() {
     var records = dltConsumer.poll(Duration.ofMillis(500));

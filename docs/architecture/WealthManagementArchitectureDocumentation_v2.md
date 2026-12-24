@@ -138,11 +138,10 @@ historical FX returns. Synthetic fallback paths exist and must be distinguished 
 market history. Analytics cache TTL is 30 seconds; immediate post-write cache eviction is not
 established. Sharpe/Sortino analysis is future work.
 
-The non-local FX implementation named `EcbFxRateProvider` actually reads `open.er-api.com`
-USD rates, not an ECB feed. It computes cross rates and may return unavailable conversions;
-it does not assume every currency equals USD. Local uses fixed rates. Azure sets FX cache
-refresh/eviction to 06:00, without an explicit scheduler timezone. This is not proof a daily
-refresh happened while the service was scaled to zero.
+The non-local FX implementation `OpenErApiRateProvider` reads `open.er-api.com` USD rates. Cross
+rates are computed from them; a conversion can be unavailable, and no currency is assumed to equal
+USD. Local uses fixed rates. Each instance keeps the rates in memory, fetches them again on the first
+request after one hour, and uses saved rates for at most 24 hours when a fetch fails.
 
 ## 5. Market refresh and event consistency
 

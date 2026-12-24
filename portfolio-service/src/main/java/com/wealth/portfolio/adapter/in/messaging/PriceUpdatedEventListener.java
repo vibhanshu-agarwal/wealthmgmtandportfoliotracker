@@ -3,14 +3,16 @@ package com.wealth.portfolio.adapter.in.messaging;
 import com.wealth.portfolio.application.port.in.ProjectPrice;
 
 import com.wealth.market.events.PriceUpdatedEvent;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.stereotype.Service;
-import org.springframework.messaging.handler.annotation.Header;
 
 import java.math.BigDecimal;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Kafka consumer boundary for market price updates.
@@ -23,6 +25,7 @@ import java.math.BigDecimal;
 public class PriceUpdatedEventListener {
 
     private static final Logger log = LoggerFactory.getLogger(PriceUpdatedEventListener.class);
+    private static final int LOGGED_CHARACTERS = 500;
 
     private final ProjectPrice projectPrice;
 
@@ -60,20 +63,35 @@ public class PriceUpdatedEventListener {
     @KafkaListener(
             topics = "market-prices.DLT",
             groupId = "portfolio-group-dlt",
-            containerFactory = "priceUpdatedKafkaListenerContainerFactory"
+            containerFactory = "deadLetterKafkaListenerContainerFactory"
     )
-    void onDlt(
-            Object failedPayload,
-            @Header(KafkaHeaders.RECEIVED_TOPIC) String topic,
-            @Header(KafkaHeaders.RECEIVED_PARTITION) int partition,
-            @Header(KafkaHeaders.OFFSET) long offset
-    ) {
+    void onDlt(ConsumerRecord<byte[], byte[]> failed) {
+        byte[] partition = header(failed, KafkaHeaders.DLT_ORIGINAL_PARTITION);
+        byte[] offset = header(failed, KafkaHeaders.DLT_ORIGINAL_OFFSET);
         log.error(
-                "DLT: Failed record received — topic={} partition={} offset={} payload={}",
-                topic,
-                partition,
-                offset,
-                failedPayload
+                "DLT: Failed record received — offset={} from={}-{}@{} error={} message={} payload={}",
+                failed.offset(),
+                printable(header(failed, KafkaHeaders.DLT_ORIGINAL_TOPIC)),
+                partition == null ? null : ByteBuffer.wrap(partition).getInt(),
+                offset == null ? null : ByteBuffer.wrap(offset).getLong(),
+                printable(header(failed, KafkaHeaders.DLT_EXCEPTION_CAUSE_FQCN)),
+                printable(header(failed, KafkaHeaders.DLT_EXCEPTION_MESSAGE)),
+                printable(failed.value())
         );
+    }
+
+    private static byte[] header(ConsumerRecord<?, ?> failed, String name) {
+        var header = failed.headers().lastHeader(name);
+        return header == null ? null : header.value();
+    }
+
+    /** The first characters on one line, so that a record cannot forge log lines. */
+    private static String printable(byte[] text) {
+        if (text == null) {
+            return null;
+        }
+        String decoded = new String(text, StandardCharsets.UTF_8);
+        return decoded.substring(0, Math.min(decoded.length(), LOGGED_CHARACTERS))
+                .replaceAll("[\\p{C}\\p{Zl}\\p{Zp}]", " ");
     }
 }

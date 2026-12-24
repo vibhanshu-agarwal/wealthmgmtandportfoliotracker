@@ -9,17 +9,12 @@
 
 fx:
   aws:
-    # Open Exchange Rates — free-tier FX endpoint used on AWS.
+    # Free exchange rates (no API key), used on AWS.
     # Override in application-azure.yml with an Azure-equivalent if needed.
     rates-url: https://open.er-api.com/v6/latest/USD
-    refresh-cron: "0 0 6 * * *"
-  # Profile-neutral cron key consumed by EcbFxRateProvider (@Scheduled).
-  # Both application-aws.yml and application-azure.yml set this to the same value
-  # so the bean does not need to know which cloud profile is active.
-  refresh-cron: "0 0 6 * * *"
 
 spring:
   cache:
-    # Caffeine (in-memory) for FX rates on Lambda — no ElastiCache dependency.
+    # In-memory cache on Lambda — no ElastiCache dependency.
     # Override to redis if ElastiCache becomes available in a future phase.
     type: simple

@@ -58,11 +58,10 @@ model and cache an answer. These sessions are not "read-only" merely because hol
 
 There is no arbitrary calendar deadline or fixed appointment imposed by this guide. For tests
 requiring stable prices/FX, use a bounded window without overlapping data refresh. Terraform
-source schedules the market Job at `0 8 * * *` (08:00 UTC); the portfolio FX cache eviction
-uses `fx.refresh-cron`, explicitly set to 06:00 by the Azure profile, with no explicit annotation
-timezone. Confirm runtime timezone and whether the service is running before treating it as an
-observed 06:00 UTC event.
-Neither schedule is proof that today's refresh succeeded. Starting a Job is an operation separate
+source schedules the market Job at `0 8 * * *` (08:00 UTC). FX rates have no schedule: a running
+portfolio-service fetches them again on the first request after one hour, and a restarted one fetches
+them on its first request.
+The schedule is not proof that today's refresh succeeded. Starting a Job is an operation separate
 from Terraform provisioning and requires its own approval.
 
 ## 3. Deploy versus Terraform — do not interchange them

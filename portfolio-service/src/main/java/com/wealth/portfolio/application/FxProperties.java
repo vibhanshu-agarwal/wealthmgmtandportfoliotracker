@@ -37,24 +37,16 @@ public record FxProperties(
     /**
      * AWS-profile FX configuration.
      *
-     * @param ratesUrl    URL of the free public rates endpoint (e.g. open.er-api.com)
-     * @param refreshCron cron expression for daily cache eviction
+     * @param ratesUrl URL of the free public rates endpoint (e.g. open.er-api.com)
      */
-    public record AwsProperties(
-            String ratesUrl,
-            String refreshCron
-    ) {
+    public record AwsProperties(String ratesUrl) {
     }
 
     /**
      * Azure-profile FX configuration.
      *
-     * @param ratesUrl    URL of the free public rates endpoint (e.g. open.er-api.com)
-     * @param refreshCron cron expression for daily cache eviction
+     * @param ratesUrl URL of the free public rates endpoint (e.g. open.er-api.com)
      */
-    public record AzureProperties(
-            String ratesUrl,
-            String refreshCron
-    ) {
+    public record AzureProperties(String ratesUrl) {
     }
 }

@@ -9,10 +9,10 @@ import com.wealth.portfolio.application.FxProperties;
 import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto.HoldingAnalyticsDto;
 import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto;
 import com.wealth.portfolio.application.port.out.AnalyticsQueryRow;
-import com.wealth.portfolio.application.port.out.FxRateProvider;
 import com.wealth.portfolio.application.service.MarketPriceProjectionService;
 import com.wealth.portfolio.application.service.PortfolioAnalyticsService;
 import com.wealth.portfolio.application.service.SeedTickerRegistry;
+import com.wealth.portfolio.domain.ExchangeRates;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -42,6 +42,7 @@ import net.jqwik.api.constraints.BigRange;
 import net.jqwik.api.constraints.NotBlank;
 import net.jqwik.api.constraints.StringLength;
 import org.springframework.kafka.support.serializer.JacksonJsonDeserializer;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /**
  * Property 2: Preservation — non-buggy price-update pipeline behavior is unchanged.
@@ -166,9 +167,10 @@ class PriceUpdatedEventPreservationPropertyTest {
         return new PortfolioAnalyticsService(
                 valuationStore,
                 portfolioStore,
-                mock(FxRateProvider.class),
+                () -> ExchangeRates.NONE,
                 fxProperties,
                 seedTickerRegistry,
-                com.wealth.portfolio.application.AssetPriceFreshnessProperties.defaults());
+                com.wealth.portfolio.application.AssetPriceFreshnessProperties.defaults(),
+                mock(PlatformTransactionManager.class));
     }
 }

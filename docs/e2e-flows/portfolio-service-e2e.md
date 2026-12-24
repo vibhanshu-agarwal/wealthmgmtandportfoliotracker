@@ -140,14 +140,22 @@ Reading freshness does not fetch a new market price.
 
 ## 5. FX conversion and Edit Holdings estimates
 
-Despite its name, [EcbFxRateProvider](../../portfolio-service/src/main/java/com/wealth/portfolio/adapter/out/fx/EcbFxRateProvider.java)
-uses the configured `open.er-api.com` USD-rate map on Azure/AWS, **not the ECB endpoint**.
-It derives cross-rates from a cached bulk response. The local profile uses `StaticFxRateProvider`.
-The Azure profile sets 06:00 cache eviction; the Spring scheduler has no explicit timezone.
-The next cache miss fetches rates; the shared cache also has 30-second expiry.
+[OpenErApiRateProvider](../../portfolio-service/src/main/java/com/wealth/portfolio/adapter/out/fx/OpenErApiRateProvider.java)
+reads all rates per US dollar from the configured `open.er-api.com` address on Azure/AWS. The local
+profile uses `StaticFxRateProvider`. Both return one set of rates, and
+[ExchangeRates](../../portfolio-service/src/main/java/com/wealth/portfolio/domain/ExchangeRates.java) derives the cross rates.
 
-Equal currencies use rate 1. On provider failure the fallback map is USD-only; an unresolved
-non-equal conversion raises `FxRateUnavailableException`, not a fabricated 1:1 rate.
+- Each instance keeps the rates in memory. They are fetched again on the first request after one hour,
+  so the first request after a cold start always waits for a fetch.
+- If a fetch fails, the saved rates stay in use until they are 24 hours old. After that there are no rates.
+- A fetch takes at most 2 seconds to connect and 3 seconds for the answer. After three failures in a row
+  the service is not called for 60 seconds.
+- Only one request fetches at a time. The others use the saved rates, or wait for the same result if there are none.
+- Summary and analytics read the rates before they open the database transaction, so a slow rate service
+  holds no database connection.
+
+Equal currencies use rate 1, also without any rates. A conversion without a rate raises
+`FxRateUnavailableException`, not a fabricated 1:1 rate.
 `/fx-rates` accepts at most 64 distinct requested codes and returns null for unresolved rates.
 The API has no provider rate timestamp. The dialog uses the same provider for display estimates;
 estimates are not trade execution prices. FX-pair holding semantics remain an open product
@@ -168,7 +176,9 @@ transactionally writes `market_prices` and `market_price_history` through
   through the Kafka error/DLT configuration. This is not a universal exactly-once guarantee.
 
 `PriceUpdatedEventListener` consumes `market-prices`; rejected poison records go to
-`market-prices.DLT`. PostgreSQL is the portfolio valuation projection, not a request-time Yahoo
+`market-prices.DLT` with their original bytes. Its reader logs where the record came from, the error and
+the first 500 characters. It reads plain bytes, and a record it cannot log is skipped, not sent on.
+Only event types from `com.wealth.market.events` are accepted. PostgreSQL is the portfolio valuation projection, not a request-time Yahoo
 lookup. Event tracing is enabled, but delivery/lag is not rechecked by this document audit.
 
 ## 7. Reset is a holdings operation, not market-history generation
@@ -192,7 +202,7 @@ flowchart LR
     B[Portfolio UI / Edit Holdings] --> G[Gateway: JWT subject and reset gate]
     G --> C[Read / composition / catalog / FX controllers]
     C --> D[(PostgreSQL: portfolios, holdings, price projection/history)]
-    C --> F[FX provider and cache]
+    C --> F[FX provider, rates in memory]
     K[Kafka market-prices] --> P[Validated price projection]
     P --> D
     C --> A[Per-user analytics cache]
