@@ -1,7 +1,8 @@
 package com.wealth.market.application.service;
 
+import com.wealth.market.application.port.out.PriceStore;
 import com.wealth.market.TestContainerImages;
-import com.wealth.market.application.service.MarketDataSeedService.SeedResult;
+import com.wealth.market.application.port.in.SeedPrices.SeedResult;
 import com.wealth.market.application.service.SeedTickerRegistry.SeedTicker;
 import com.wealth.market.domain.AssetPrice;
 import com.wealth.market.domain.DeterministicPriceCalculator;
@@ -96,6 +97,7 @@ class MarketDataSeedServicePreservationIT {
     @Autowired MarketDataSeedService seedService;
     @Autowired SeedTickerRegistry registry;
     @Autowired MongoTemplate mongoTemplate;
+    @Autowired PriceStore priceStore;
 
     @BeforeEach
     void clearCollection() {
@@ -125,7 +127,7 @@ class MarketDataSeedServicePreservationIT {
         assertThat(storedIds()).isEqualTo(registryTickers);
 
         for (SeedTicker t : registry.active()) {
-            AssetPrice stored = mongoTemplate.findById(t.ticker(), AssetPrice.class, COLLECTION);
+            AssetPrice stored = priceStore.find(t.ticker()).orElse(null);
             assertThat(stored).as("document for %s", t.ticker()).isNotNull();
             BigDecimal expectedPrice =
                     DeterministicPriceCalculator.compute(t.basePrice(), t.ticker(), DEFAULT_USER_ID);
@@ -212,7 +214,7 @@ class MarketDataSeedServicePreservationIT {
     private Map<String, BigDecimal> currentPricesByTicker() {
         Map<String, BigDecimal> prices = new HashMap<>();
         for (SeedTicker t : registry.active()) {
-            AssetPrice stored = mongoTemplate.findById(t.ticker(), AssetPrice.class, COLLECTION);
+            AssetPrice stored = priceStore.find(t.ticker()).orElse(null);
             if (stored != null) {
                 prices.put(t.ticker(), stored.getCurrentPrice());
             }

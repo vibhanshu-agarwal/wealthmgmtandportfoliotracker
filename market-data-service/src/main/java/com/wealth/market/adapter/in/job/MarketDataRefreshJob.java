@@ -1,6 +1,6 @@
 package com.wealth.market.adapter.in.job;
 
-import com.wealth.market.application.service.MarketDataRefreshService;
+import com.wealth.market.application.port.in.RefreshPrices;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -9,14 +9,14 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(prefix = "market-data.refresh", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class MarketDataRefreshJob {
 
-    private final MarketDataRefreshService refreshService;
+    private final RefreshPrices refreshPrices;
 
-    MarketDataRefreshJob(MarketDataRefreshService refreshService) {
-        this.refreshService = refreshService;
+    MarketDataRefreshJob(RefreshPrices refreshPrices) {
+        this.refreshPrices = refreshPrices;
     }
 
     @Scheduled(cron = "${market-data.refresh.cron:0 0 */1 * * *}")
     void refreshAllTrackedTickers() {
-        refreshService.refresh();
+        refreshPrices.refresh();
     }
 }

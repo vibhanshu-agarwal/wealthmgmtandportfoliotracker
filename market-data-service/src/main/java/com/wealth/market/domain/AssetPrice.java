@@ -1,12 +1,10 @@
 package com.wealth.market.domain;
 
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.mapping.Document;
 import java.math.BigDecimal;
 import java.time.Instant;
 
 /**
- * MongoDB document representing the latest known price for a single asset.
+ * The latest known price of a single asset.
  *
  * <p>Wave 2 additions:
  * <ul>
@@ -18,11 +16,9 @@ import java.time.Instant;
  * These fields enable the market-data service to compute honest change values without
  * cross-service DB access, and to publish enriched {@code PriceUpdatedEvent}s.
  */
-@Document(collection = "market_prices")
 public class AssetPrice {
 
-    @Id
-    private String ticker;
+    private final String ticker;
 
     private BigDecimal currentPrice;
 
@@ -43,14 +39,27 @@ public class AssetPrice {
      */
     private Instant previousReferenceAt;
 
-    public AssetPrice() {
-        this.updatedAt = Instant.now();
-    }
-
     public AssetPrice(String ticker, BigDecimal currentPrice) {
         this.ticker = ticker;
         this.currentPrice = currentPrice;
         this.updatedAt = Instant.now();
+    }
+
+    private AssetPrice(String ticker, BigDecimal currentPrice, String quoteCurrency, Instant updatedAt,
+                       BigDecimal previousReferencePrice, Instant previousReferenceAt) {
+        this.ticker = ticker;
+        this.currentPrice = currentPrice;
+        this.quoteCurrency = quoteCurrency;
+        this.updatedAt = updatedAt;
+        this.previousReferencePrice = previousReferencePrice;
+        this.previousReferenceAt = previousReferenceAt;
+    }
+
+    /** Rebuilds a stored price exactly as it was saved. */
+    public static AssetPrice restore(String ticker, BigDecimal currentPrice, String quoteCurrency, Instant updatedAt,
+                                     BigDecimal previousReferencePrice, Instant previousReferenceAt) {
+        return new AssetPrice(ticker, currentPrice, quoteCurrency, updatedAt,
+                previousReferencePrice, previousReferenceAt);
     }
 
     /**

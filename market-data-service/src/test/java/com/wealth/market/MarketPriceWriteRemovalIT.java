@@ -1,6 +1,6 @@
 package com.wealth.market;
 
-import com.wealth.market.adapter.out.persistence.AssetPriceRepository;
+import com.wealth.market.application.port.out.PriceStore;
 import com.wealth.market.application.service.MarketPriceService;
 import com.wealth.market.domain.AssetPrice;
 import com.wealth.market.events.PriceUpdatedEvent;
@@ -104,7 +104,7 @@ class MarketPriceWriteRemovalIT {
 
     @LocalServerPort int port;
 
-    @Autowired AssetPriceRepository assetPriceRepository;
+    @Autowired PriceStore priceStore;
     @Autowired MarketPriceService marketPriceService;
     @Autowired MongoTemplate mongoTemplate;
     @Autowired KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate;
@@ -119,7 +119,7 @@ class MarketPriceWriteRemovalIT {
     void mutatingRequestsFromEveryCallerLeaveSharedPricesAndTopicUnchanged() throws Exception {
         AssetPrice aapl = new AssetPrice("AAPL", new BigDecimal("195.00"));
         aapl.setQuoteCurrency("USD");
-        assetPriceRepository.save(aapl);
+        priceStore.save(aapl);
         List<Document> before = snapshotPrices();
 
         List<String> accepted = new ArrayList<>();

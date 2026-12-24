@@ -26,7 +26,7 @@ identity, public health exceptions and the read-only-account write rules.
 ## 2. HTTP contract
 
 [MarketPriceController](../../market-data-service/src/main/java/com/wealth/market/adapter/in/web/MarketPriceController.java)
-reads MongoDB through `AssetPriceRepository`.
+reads stored prices through the `GetPrices` port.
 
 | Method / path | Current behavior |
 |---|---|
@@ -64,6 +64,12 @@ A previous snapshot is not necessarily an exact 24-hour market return.
 [AssetPrice](../../market-data-service/src/main/java/com/wealth/market/domain/AssetPrice.java) is stored in
 MongoDB's `market_prices` collection, keyed by ticker. It holds current price, quote currency,
 update/observation time, and the prior reference price/time.
+
+The use cases reach MongoDB through
+[MongoPriceStore](../../market-data-service/src/main/java/com/wealth/market/adapter/out/persistence/MongoPriceStore.java)
+and Kafka through
+[KafkaPriceEventPublisher](../../market-data-service/src/main/java/com/wealth/market/adapter/out/kafka/KafkaPriceEventPublisher.java).
+The one exception is the manually started repair job, which works on MongoDB directly.
 
 [MarketPriceService](../../market-data-service/src/main/java/com/wealth/market/application/service/MarketPriceService.java)
 rolls the prior observation into reference fields, saves MongoDB, then sends

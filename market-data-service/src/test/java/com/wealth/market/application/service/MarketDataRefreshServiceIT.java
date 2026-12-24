@@ -1,7 +1,7 @@
 package com.wealth.market.application.service;
 
+import com.wealth.market.application.port.out.PriceStore;
 import com.wealth.market.TestContainerImages;
-import com.wealth.market.adapter.out.persistence.AssetPriceRepository;
 import com.wealth.market.domain.AssetPrice;
 import com.wealth.market.events.PriceUpdatedEvent;
 
@@ -103,7 +103,7 @@ class MarketDataRefreshServiceIT {
     }
 
     @Autowired MarketDataRefreshService refreshService;
-    @Autowired AssetPriceRepository assetPriceRepository;
+    @Autowired PriceStore priceStore;
 
     @BeforeEach
     void resetWiremockRequests() {
@@ -117,7 +117,7 @@ class MarketDataRefreshServiceIT {
 
             refreshService.refresh();
 
-            AssetPrice saved = assetPriceRepository.findById("AAPL").orElseThrow();
+            AssetPrice saved = priceStore.find("AAPL").orElseThrow();
             assertThat(saved.getCurrentPrice()).isEqualByComparingTo("150.0");
 
             await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
@@ -134,14 +134,14 @@ class MarketDataRefreshServiceIT {
 
     @Test
     void refreshDoesNotFetchOrDeleteOffCatalogMongoDocuments() {
-        assetPriceRepository.save(
+        priceStore.save(
                 new AssetPrice("GOOG", BigDecimal.valueOf(123.45)));
-        AssetPrice before = assetPriceRepository.findById("GOOG").orElseThrow();
+        AssetPrice before = priceStore.find("GOOG").orElseThrow();
         var beforeUpdatedAt = before.getUpdatedAt();
 
         refreshService.refresh();
 
-        AssetPrice after = assetPriceRepository.findById("GOOG").orElseThrow();
+        AssetPrice after = priceStore.find("GOOG").orElseThrow();
         assertThat(after.getCurrentPrice()).isEqualByComparingTo("123.45");
         assertThat(after.getUpdatedAt()).isEqualTo(beforeUpdatedAt);
 

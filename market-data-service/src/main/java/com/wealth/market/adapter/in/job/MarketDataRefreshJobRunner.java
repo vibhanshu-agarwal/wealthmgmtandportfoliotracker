@@ -1,6 +1,6 @@
 package com.wealth.market.adapter.in.job;
 
-import com.wealth.market.application.service.MarketDataRefreshService;
+import com.wealth.market.application.port.in.RefreshPrices;
 import io.opentelemetry.sdk.common.CompletableResultCode;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
 import org.slf4j.Logger;
@@ -22,14 +22,14 @@ public class MarketDataRefreshJobRunner implements CommandLineRunner {
 
     private static final long SPAN_FLUSH_TIMEOUT_SECONDS = 30;
 
-    private final MarketDataRefreshService refreshService;
+    private final RefreshPrices refreshPrices;
     private final ConfigurableApplicationContext context;
 
     IntConsumer exitHandler = System::exit;
 
-    public MarketDataRefreshJobRunner(MarketDataRefreshService refreshService,
+    public MarketDataRefreshJobRunner(RefreshPrices refreshPrices,
                                       ConfigurableApplicationContext context) {
-        this.refreshService = refreshService;
+        this.refreshPrices = refreshPrices;
         this.context = context;
     }
 
@@ -38,7 +38,7 @@ public class MarketDataRefreshJobRunner implements CommandLineRunner {
         int exitCode = 0;
         try {
             log.info("MarketDataRefreshJobRunner: starting one-shot refresh");
-            refreshService.refresh();
+            refreshPrices.refresh();
             log.info("MarketDataRefreshJobRunner: refresh complete, shutting down");
         } catch (Exception e) {
             log.error("MarketDataRefreshJobRunner: refresh failed", e);
