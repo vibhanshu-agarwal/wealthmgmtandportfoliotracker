@@ -17,6 +17,14 @@ spring:
       value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
       properties:
         spring.json.add.type.headers: true
+        # A relay's lease must outlast its slowest wave, which follows from these limits (PriceEventRelay).
+        max.block.ms: 10000
+        request.timeout.ms: 10000
+        delivery.timeout.ms: 30000
+    admin:
+      properties:
+        # Spring stops waiting after 30 seconds, but closing the client would then wait for the full 60.
+        default.api.timeout.ms: 30000
 
 app:
   catalog:
@@ -74,8 +82,11 @@ management:
 
 logging:
   level:
-    org.springframework.data.mongodb: DEBUG
+    org.springframework.data.mongodb: INFO
     org.springframework.kafka: INFO
+    # Without a broker these two log "Rebootstrapping" thousands of times a second.
+    org.apache.kafka.clients.Metadata: WARN
+    org.apache.kafka.clients.admin.internals.AdminMetadataManager: WARN
   pattern:
     console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [${OTEL_SERVICE_NAME:${spring.application.name:}},%X{traceId:-},%X{spanId:-}] %logger{36} - %msg%n"
 

@@ -102,6 +102,18 @@ false. A `standard` profile does not by itself prove a one-resource-only change.
 - Preserve canonical keys/leases/archives and accepted evidence on failure. Do not reuse
   `MM.NS` repair state or historical accounts as a generic cleanup template.
 
+### Parked price events
+
+An event that Kafka can never accept is parked in the MongoDB collection `outbox_events`. Only the
+refresh run that parks it exits 1; later runs succeed, so look for parked events after such a run.
+These commands touch the live database and need approval like any other database access:
+
+```javascript
+db.outbox_events.find({ status: "PARKED" }, { key: 1, error: 1, createdAt: 1 })
+// After the cause is fixed, let the next relay run send it again:
+db.outbox_events.updateOne({ _id: ObjectId("<id>"), status: "PARKED" }, { $set: { status: "PENDING" }, $unset: { error: "" } })
+```
+
 ## 5. Rollback and future candidate reliance
 
 Historical R-A/R-B rollback commands are not today's safe recovery instructions. The

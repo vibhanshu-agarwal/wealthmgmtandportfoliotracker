@@ -153,9 +153,9 @@ active catalog entries at 08:00 UTC; the API's scheduled task is disabled on Azu
 Provider-symbol mapping is separate from canonical catalog identity. There are 159 ACTIVE
 entries and one DEPRECATED entry at this source cut; that is not guaranteed feed coverage.
 An unrecovered failure in any Yahoo batch discards that fetch's accumulated prices before writes;
-the refresh catches it and can exit normally without an update. A Kafka send failure instead
-fails the Job (exit 1, no ACA Job retry) after Mongo writes, which are not rolled back. New refresh
-documents have null quote currency; manual HTTP writes do not wait for a Kafka acknowledgment.
+the refresh catches it and can exit normally without an update. If Kafka does not take every event,
+the Job fails (exit 1, no ACA Job retry) after the Mongo writes; the next run sends the waiting
+events. New refresh documents have null quote currency.
 
 The separate manual-only `market-data-repair-job` selects
 [MarketDataRepairJobRunner](../../market-data-service/src/main/java/com/wealth/market/adapter/in/job/MarketDataRepairJobRunner.java)
@@ -166,9 +166,9 @@ retry. It is not a scheduled refresh, general price editor or newly approved rep
 
 The shared [event](../../common-dto/src/main/java/com/wealth/market/events/PriceUpdatedEvent.java)
 carries observation metadata. Publications are keyed by ticker, which orders records within
-a partition, not across independent producers/stores. Mongo persistence and Kafka publish are
-separate actions. There is **no Spring Modulith Event Publication Registry/outbox** implemented
-for this path, no cross-store transaction and no general exactly-once claim.
+a partition, not across independent producers/stores. A price and its event are saved in one MongoDB
+transaction, and a relay then sends the event to Kafka
+([ADR-007](../adr/ADR-007-transactional-outbox.md)). Delivery is at least once, not exactly once.
 
 Portfolio projection has timestamp/tuple guards: older observations do not overwrite newer
 ones, equal-time conflicting payloads are rejected, and history identities are deduplicated.

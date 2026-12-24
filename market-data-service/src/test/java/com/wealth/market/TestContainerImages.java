@@ -1,5 +1,6 @@
 package com.wealth.market;
 
+import org.testcontainers.mongodb.MongoDBContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
@@ -27,6 +28,11 @@ public final class TestContainerImages {
      * CP 8.2.0 is retained as the local parity target pending Aiven confirmation.
      */
     public static final DockerImageName KAFKA = DockerImageName.parse("confluentinc/cp-kafka:8.2.0");
+
+    /** A replica set of one node, because MongoDB has transactions only on a replica set. */
+    public static MongoDBContainer mongo() {
+        return new MongoDBContainer(MONGO).withReplicaSet();
+    }
 
     private TestContainerImages() {}
 }

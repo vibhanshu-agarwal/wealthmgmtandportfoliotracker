@@ -64,6 +64,8 @@ services:
   mongodb:
     image: '${MONGO_IMAGE:-mongo:8.0.40}'
     container_name: market-db
+    # A replica set of one node: MongoDB has transactions only on a replica set, and the price outbox needs them.
+    command: [ "--replSet", "rs0", "--bind_ip_all" ]
     environment:
       MONGO_INITDB_DATABASE: market_db
     ports:
@@ -71,7 +73,16 @@ services:
     volumes:
       - mongodb-data:/data/db
     healthcheck:
-      test: [ "CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok' || exit 1" ]
+      # Starts the replica set on the first run. Healthy means that the node accepts writes.
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - >-
+          try { rs.status() }
+          catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] }) }
+          quit(db.hello().isWritablePrimary ? 0 : 1)
       interval: 5s
       timeout: 5s
       retries: 20
@@ -152,9 +163,10 @@ services:
         condition: service_started
     environment:
       <<: [ *kafka-env, *internal-key ]
-      SPRING_MONGODB_URI: mongodb://market-db:27017/market_db
+      # Direct, because the replica set knows its only node as localhost.
+      SPRING_MONGODB_URI: mongodb://market-db:27017/market_db?directConnection=true
       # Legacy alias retained for older Spring Boot 3.x images.
-      SPRING_DATA_MONGODB_URI: mongodb://market-db:27017/market_db
+      SPRING_DATA_MONGODB_URI: mongodb://market-db:27017/market_db?directConnection=true
     ports:
       - '8082:8082'
     healthcheck:

@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 class MarketDataSeedEndpointGatingIT {
 
-    private static final MongoDBContainer MONGO = new MongoDBContainer(TestContainerImages.MONGO);
+    private static final MongoDBContainer MONGO = TestContainerImages.mongo();
 
     static {
         MONGO.start();

@@ -13,7 +13,6 @@ import java.util.concurrent.CompletableFuture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class KafkaPriceEventPublisherTest {
@@ -31,28 +30,22 @@ class KafkaPriceEventPublisherTest {
         publisher = new KafkaPriceEventPublisher(kafkaTemplate);
     }
 
-    /** Hiding this in a failed future would let a price update succeed in silence. */
+    /** The relay marks an event as sent unless the future fails, so no error may get lost on the way. */
     @Test
-    void immediateRejectionIsThrown() {
-        var rejected = new IllegalStateException("serialization failure");
-        when(kafkaTemplate.send("market-prices", "AAPL", EVENT)).thenThrow(rejected);
-
-        assertThatThrownBy(() -> publisher.publish(EVENT)).isSameAs(rejected);
-    }
-
-    @Test
-    void laterRejectionFailsTheFuture() {
-        CompletableFuture<SendResult<String, PriceUpdatedEvent>> rejected =
-                CompletableFuture.failedFuture(new IllegalStateException("broker rejected"));
-        when(kafkaTemplate.send("market-prices", "AAPL", EVENT)).thenReturn(rejected);
+    void anErrorThatIsThrownFailsTheFuture() {
+        var error = new IllegalStateException("no broker");
+        when(kafkaTemplate.send("market-prices", "AAPL", EVENT)).thenThrow(error);
 
         assertThat(publisher.publish(EVENT)).isCompletedExceptionally();
+        assertThatThrownBy(() -> publisher.publish(EVENT).join()).hasCause(error);
     }
 
     @Test
-    void flushReachesKafka() {
-        publisher.flush();
+    void anErrorThatArrivesLaterFailsTheFuture() {
+        var error = new IllegalStateException("no broker");
+        CompletableFuture<SendResult<String, PriceUpdatedEvent>> send = CompletableFuture.failedFuture(error);
+        when(kafkaTemplate.send("market-prices", "AAPL", EVENT)).thenReturn(send);
 
-        verify(kafkaTemplate).flush();
+        assertThatThrownBy(() -> publisher.publish(EVENT).join()).hasCause(error);
     }
 }

@@ -2,6 +2,7 @@ package com.wealth.market.adapter.in.job;
 
 import com.wealth.market.application.port.in.UpdatePrice;
 import com.wealth.market.application.port.in.GetPrices;
+import com.wealth.market.application.port.in.RelayPriceEvents;
 import com.wealth.market.domain.AssetPrice;
 
 import static org.assertj.core.api.Assertions.assertThatNoException;
@@ -31,6 +32,8 @@ class LocalMarketDataSeederTest {
 
   @Mock private UpdatePrice updatePrice;
 
+  @Mock private RelayPriceEvents relayPriceEvents;
+
   private JsonMapper objectMapper;
   private ResourceLoader resourceLoader;
 
@@ -47,7 +50,7 @@ class LocalMarketDataSeederTest {
   private LocalMarketDataSeeder seeder(boolean enabled, String fixturePath) {
     var props = new MarketSeedProperties(enabled, fixturePath);
     var s =
-        new LocalMarketDataSeeder(getPrices, updatePrice, objectMapper, props);
+        new LocalMarketDataSeeder(getPrices, updatePrice, relayPriceEvents, objectMapper, props);
     s.setResourceLoader(resourceLoader);
     return s;
   }
@@ -64,6 +67,7 @@ class LocalMarketDataSeederTest {
     verify(updatePrice).updatePrice(eq("TEST1"), any(BigDecimal.class), any());
     verify(updatePrice).updatePrice(eq("TEST2"), any(BigDecimal.class), any());
     verifyNoMoreInteractions(updatePrice);
+    verify(relayPriceEvents).relay();
   }
 
   // -------------------------------------------------------------------------
@@ -77,7 +81,7 @@ class LocalMarketDataSeederTest {
 
     seeder(true, TEST_FIXTURE).run(null);
 
-    verifyNoInteractions(updatePrice);
+    verifyNoInteractions(updatePrice, relayPriceEvents);
   }
 
   // -------------------------------------------------------------------------

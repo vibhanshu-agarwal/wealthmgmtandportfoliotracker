@@ -31,7 +31,7 @@ import org.testcontainers.mongodb.MongoDBContainer;
 class LocalMarketDataSeederAwsProfileIntegrationTest {
 
     @Container
-    static MongoDBContainer mongo = new MongoDBContainer(TestContainerImages.MONGO);
+    static MongoDBContainer mongo = TestContainerImages.mongo();
 
     @DynamicPropertySource
     static void mongoProperties(DynamicPropertyRegistry registry) {

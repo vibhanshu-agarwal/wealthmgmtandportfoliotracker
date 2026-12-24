@@ -101,7 +101,8 @@ active sentiment cloud-smoke replacements, inert settings and seed/cache retirem
 is separately CLOSED after merge/deploy/probe, not through that isolation suite or a historical-data audit.
 Optional Gate E is skipped by owner decision, not performed; no historical-data proof follows.
 The [header-sanitization proof gap](../todos/backlog/gateway-user-header-spoofing-regression-proof/README.md)
-is CLOSED through #331 within its test scope; it was not a confirmed current bypass. `RepeatedPriceEventIT` covers repeated and late events in insight. Outbox delivery, event-ID
+is CLOSED through #331 within its test scope; it was not a confirmed current bypass. `PriceOutboxIT` covers outbox delivery,
+`RepeatedPriceEventIT` repeated and late events in insight. A general event-ID
 dedup, sustained load/failover and cross-cloud recovery remain separate proof/design work.
 This inventory authorizes no new tests, changes or live run and reopens no original closed item.
 

@@ -1,8 +1,8 @@
 package com.wealth.market.application.service;
 
+import com.wealth.market.application.port.in.RelayPriceEvents;
+import com.wealth.market.application.port.in.RelayPriceEvents.RelayResult;
 import com.wealth.market.application.port.in.SeedPrices;
-import com.wealth.market.application.port.out.PriceEventPublisher;
-import com.wealth.market.application.port.out.PriceStore;
 import com.wealth.market.application.port.out.PriceStore.SeedOutcome;
 import com.wealth.market.application.port.out.PriceStore.SeededPrice;
 import com.wealth.market.application.service.SeedTickerRegistry.SeedTicker;
@@ -19,9 +19,9 @@ import java.util.List;
 
 /**
  * Upserts the deterministic golden-state price set for the 160 registry tickers into the
- * MongoDB {@code market_prices} collection, then publishes a {@link PriceUpdatedEvent} for
- * each seeded ticker to the {@code market-prices} Kafka topic so that insight-service's Redis
- * cache is hydrated without requiring a service restart.
+ * MongoDB {@code market_prices} collection, together with a {@link PriceUpdatedEvent} for each
+ * seeded ticker, so that insight-service's Redis cache is hydrated without requiring a service
+ * restart.
  *
  * <p>Documents outside the 160-ticker set are left untouched (design requirement P9).
  * Upsert semantics mean running the seeder twice is a no-op at the value level: the same
@@ -32,16 +32,16 @@ public class MarketDataSeedService implements SeedPrices {
 
     private static final Logger log = LoggerFactory.getLogger(MarketDataSeedService.class);
 
-    private final PriceStore priceStore;
+    private final PriceWriter priceWriter;
     private final SeedTickerRegistry registry;
-    private final PriceEventPublisher eventPublisher;
+    private final RelayPriceEvents relayPriceEvents;
 
-    public MarketDataSeedService(PriceStore priceStore,
+    public MarketDataSeedService(PriceWriter priceWriter,
                                  SeedTickerRegistry registry,
-                                 PriceEventPublisher eventPublisher) {
-        this.priceStore = priceStore;
+                                 RelayPriceEvents relayPriceEvents) {
+        this.priceWriter = priceWriter;
         this.registry = registry;
-        this.eventPublisher = eventPublisher;
+        this.relayPriceEvents = relayPriceEvents;
     }
 
     @Override
@@ -50,10 +50,9 @@ public class MarketDataSeedService implements SeedPrices {
         Instant historyObservedAt = now.minus(25, ChronoUnit.HOURS);
 
         // Collect prices and events together so that the store and the events use the identical
-        // computed price. Events are published only after the store has accepted the prices:
-        // this prevents Redis from being hydrated for documents that never persisted.
+        // computed price.
         List<SeededPrice> prices = new ArrayList<>();
-        List<PriceUpdatedEvent> pendingEvents = new ArrayList<>();
+        List<PriceUpdatedEvent> events = new ArrayList<>();
 
         for (SeedTicker t : registry.active()) {
             BigDecimal seededPrice = DeterministicPriceCalculator.compute(t.basePrice(), t.ticker(), userId);
@@ -64,29 +63,19 @@ public class MarketDataSeedService implements SeedPrices {
                     seededPrice, t.ticker(), userId);
             // History observation first (25h ago), then current — gives insight-service ≥2
             // distinct observedAt values for trend calculation.
-            pendingEvents.add(new PriceUpdatedEvent(
+            events.add(new PriceUpdatedEvent(
                     t.ticker(), historyPrice, t.quoteCurrency(), historyObservedAt, null, null));
-            pendingEvents.add(new PriceUpdatedEvent(
+            events.add(new PriceUpdatedEvent(
                     t.ticker(), seededPrice, t.quoteCurrency(), now, null, null));
         }
 
-        SeedOutcome outcome = priceStore.seed(prices);
+        SeedOutcome outcome = priceWriter.seed(prices, events);
+        // The seed is complete even if Kafka is down: the events wait, and OutboxRelayJob sends them later.
+        RelayResult relayed = relayPriceEvents.relay();
 
-        // The prices are stored: now publish (best-effort, consistent with
-        // StartupHydrationService; a send failure is logged and does not roll back the seed).
-        int published = 0;
-        for (PriceUpdatedEvent event : pendingEvents) {
-            try {
-                eventPublisher.publish(event);
-                published++;
-            } catch (Exception e) {
-                log.warn("seed: failed to publish PriceUpdatedEvent for ticker {}: {}",
-                        event.ticker(), e.getMessage());
-            }
-        }
-
-        log.info("Golden-state market-data seed complete: userId={} upserts={} modified={} matched={} eventsPublished={}",
-                userId, outcome.upserts(), outcome.modified(), outcome.matched(), published);
+        log.info("Golden-state market-data seed complete: userId={} upserts={} modified={} matched={} "
+                        + "eventsSent={} eventsWaiting={}",
+                userId, outcome.upserts(), outcome.modified(), outcome.matched(), relayed.sent(), relayed.waiting());
         return new SeedResult(registry.active().size());
     }
 }

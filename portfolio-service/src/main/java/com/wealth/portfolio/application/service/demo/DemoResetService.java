@@ -3,7 +3,6 @@ package com.wealth.portfolio.application.service.demo;
 import com.wealth.portfolio.domain.composition.StoredPortfolio;
 import com.wealth.portfolio.application.port.out.PortfolioStore;
 import com.wealth.portfolio.application.port.in.ResetDemoPortfolio;
-import com.wealth.portfolio.adapter.out.persistence.Portfolio;
 import com.wealth.portfolio.application.service.SeedTickerRegistry;
 import com.wealth.portfolio.application.service.composition.GoldenStateTuplePreparer;
 import com.wealth.portfolio.application.service.composition.HoldingReplacementService;

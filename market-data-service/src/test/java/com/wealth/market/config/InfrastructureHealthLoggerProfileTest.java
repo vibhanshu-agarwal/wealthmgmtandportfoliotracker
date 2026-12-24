@@ -41,7 +41,7 @@ import org.testcontainers.mongodb.MongoDBContainer;
  */
 class InfrastructureHealthLoggerProfileTest {
 
-    private static final MongoDBContainer MONGO = new MongoDBContainer(TestContainerImages.MONGO);
+    private static final MongoDBContainer MONGO = TestContainerImages.mongo();
 
     static {
         MONGO.start();

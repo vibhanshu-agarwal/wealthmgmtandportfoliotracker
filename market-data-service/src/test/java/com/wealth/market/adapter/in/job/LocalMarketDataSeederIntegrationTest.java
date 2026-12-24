@@ -27,7 +27,7 @@ import org.testcontainers.mongodb.MongoDBContainer;
 @Testcontainers
 class LocalMarketDataSeederIntegrationTest {
 
-  @Container static MongoDBContainer mongo = new MongoDBContainer(TestContainerImages.MONGO);
+  @Container static MongoDBContainer mongo = TestContainerImages.mongo();
 
   @DynamicPropertySource
   static void integrationTestProperties(DynamicPropertyRegistry registry) {

@@ -12,3 +12,6 @@ market-data:
     enabled: false
   baseline-seed:
     enabled: false
+  outbox:
+    relay-job:
+      enabled: false

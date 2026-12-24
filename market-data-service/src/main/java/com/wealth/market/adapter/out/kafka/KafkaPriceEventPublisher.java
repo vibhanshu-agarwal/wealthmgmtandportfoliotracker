@@ -1,11 +1,16 @@
 package com.wealth.market.adapter.out.kafka;
 
-import com.wealth.market.application.port.out.PriceEventPublisher;
-import com.wealth.market.events.PriceUpdatedEvent;
+import java.util.concurrent.CompletableFuture;
+
+import org.apache.kafka.common.errors.RecordTooLargeException;
+import org.apache.kafka.common.errors.SerializationException;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.support.SendResult;
 import org.springframework.stereotype.Component;
 
-import java.util.concurrent.CompletableFuture;
+import com.wealth.market.application.port.out.EventRejectedException;
+import com.wealth.market.application.port.out.PriceEventPublisher;
+import com.wealth.market.events.PriceUpdatedEvent;
 
 @Component
 public class KafkaPriceEventPublisher implements PriceEventPublisher {
@@ -20,11 +25,21 @@ public class KafkaPriceEventPublisher implements PriceEventPublisher {
 
     @Override
     public CompletableFuture<?> publish(PriceUpdatedEvent event) {
-        return kafkaTemplate.send(TOPIC, event.ticker(), event);
+        try {
+            return kafkaTemplate.send(TOPIC, event.ticker(), event)
+                    .exceptionallyCompose(KafkaPriceEventPublisher::failed);
+        } catch (RuntimeException e) {
+            return failed(e);
+        }
     }
 
-    @Override
-    public void flush() {
-        kafkaTemplate.flush();
+    /** The template wraps these errors differently, depending on whether the client or the broker found them. */
+    private static CompletableFuture<SendResult<String, PriceUpdatedEvent>> failed(Throwable failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SerializationException || cause instanceof RecordTooLargeException) {
+                return CompletableFuture.failedFuture(new EventRejectedException(failure));
+            }
+        }
+        return CompletableFuture.failedFuture(failure);
     }
 }

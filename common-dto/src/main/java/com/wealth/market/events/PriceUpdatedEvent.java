@@ -9,9 +9,9 @@ import java.time.Instant;
  * <p>This record is the sole cross-module API surface between {@code com.wealth.market}
  * and its consumers. It is intentionally anemic — a pure data carrier with no behaviour.
  *
- * <p>Delivery guarantee: Spring Modulith's JDBC Event Publication Registry (Outbox Pattern)
- * persists this event to the {@code event_publication} table within the publishing
- * transaction before it is dispatched to listeners.
+ * <p>Delivery guarantee: at least once. {@code market-data-service} stores the event in the same
+ * transaction as the price and sends it to Kafka afterwards (ADR-007), so a consumer can receive
+ * it twice.
  *
  * <h2>Backward compatibility</h2>
  * The fields {@code quoteCurrency}, {@code observedAt}, {@code previousReferencePrice}, and

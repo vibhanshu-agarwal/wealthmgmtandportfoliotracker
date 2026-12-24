@@ -53,7 +53,7 @@ class MarketDataRefreshServiceIT {
     private static final String TOPIC = "market-prices";
 
     @Container
-    static final MongoDBContainer mongo = new MongoDBContainer(TestContainerImages.MONGO);
+    static final MongoDBContainer mongo = TestContainerImages.mongo();
 
     @Container
     static final ConfluentKafkaContainer kafka =

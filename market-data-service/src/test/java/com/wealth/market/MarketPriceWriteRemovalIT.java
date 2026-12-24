@@ -1,5 +1,6 @@
 package com.wealth.market;
 
+import com.wealth.market.application.port.in.RelayPriceEvents;
 import com.wealth.market.application.port.out.PriceStore;
 import com.wealth.market.application.service.MarketPriceService;
 import com.wealth.market.domain.AssetPrice;
@@ -86,7 +87,7 @@ class MarketPriceWriteRemovalIT {
             "/api/market/prices/AAPL", "/api/market/prices", "/api/market/prices/NEWTICK");
 
     @Container
-    static final MongoDBContainer mongo = new MongoDBContainer(TestContainerImages.MONGO);
+    static final MongoDBContainer mongo = TestContainerImages.mongo();
 
     @Container
     static final ConfluentKafkaContainer kafka =
@@ -106,6 +107,7 @@ class MarketPriceWriteRemovalIT {
 
     @Autowired PriceStore priceStore;
     @Autowired MarketPriceService marketPriceService;
+    @Autowired RelayPriceEvents relayPriceEvents;
     @Autowired MongoTemplate mongoTemplate;
     @Autowired KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate;
 
@@ -136,6 +138,7 @@ class MarketPriceWriteRemovalIT {
 
         // Control write through the service path local seeding uses: must be visible in both stores.
         marketPriceService.updatePrice("CTRL", new BigDecimal("42.00"), "USD");
+        relayPriceEvents.relay();
         List<String> publishedKeys = publishedKeysAfterFlush();
 
         List<Document> after = snapshotPrices();

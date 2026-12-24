@@ -1,6 +1,8 @@
 package com.wealth.market.application.service;
 
+import com.wealth.market.InMemoryPriceEventOutbox;
 import com.wealth.market.adapter.out.kafka.KafkaPriceEventPublisher;
+import com.wealth.market.application.port.in.IncompleteRefreshException;
 import com.wealth.market.application.port.out.PriceStore;
 import com.wealth.catalog.CatalogEntry;
 import com.wealth.catalog.LifecycleStatus;
@@ -21,12 +23,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
+import org.apache.kafka.common.errors.SerializationException;
+import org.apache.kafka.common.errors.TimeoutException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -34,6 +38,8 @@ import static org.mockito.Mockito.when;
 class MarketDataRefreshServiceTest {
 
     private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
+
+    private final InMemoryPriceEventOutbox outbox = new InMemoryPriceEventOutbox();
 
     private PriceStore priceStore;
     private ExternalMarketDataClient client;
@@ -61,50 +67,63 @@ class MarketDataRefreshServiceTest {
         KafkaTemplate<String, PriceUpdatedEvent> template = mock(KafkaTemplate.class);
         kafkaTemplate = template;
 
-        refreshService =
-                new MarketDataRefreshService(priceStore, client, supportedCatalog, new KafkaPriceEventPublisher(kafkaTemplate), meterRegistry);
+        refreshService = newRefreshService(priceStore, client, supportedCatalog, kafkaTemplate);
+    }
+
+    private MarketDataRefreshService newRefreshService(PriceStore priceStore, ExternalMarketDataClient client,
+            SupportedCatalog catalog, KafkaTemplate<String, PriceUpdatedEvent> kafkaTemplate) {
+        return new MarketDataRefreshService(new PriceWriter(priceStore, outbox), client, catalog,
+                new PriceEventRelay(outbox, outbox, new KafkaPriceEventPublisher(kafkaTemplate)), meterRegistry);
     }
 
     @Test
-    void refreshThrowsWhenSendFailsSynchronously() {
+    void refreshFailsWhenKafkaWillNeverTakeAnEvent() {
         when(client.getLatestPrices(List.of("AAPL"))).thenReturn(Map.of("AAPL", BigDecimal.valueOf(150)));
         when(kafkaTemplate.send(eq("market-prices"), eq("AAPL"), any(PriceUpdatedEvent.class)))
-                .thenThrow(new IllegalStateException("serialization failure"));
+                .thenThrow(new SerializationException("not serializable"));
 
         assertThatThrownBy(refreshService::refresh)
-                .isInstanceOf(java.util.concurrent.CompletionException.class)
-                .hasRootCauseInstanceOf(IllegalStateException.class)
-                .hasRootCauseMessage("serialization failure");
+                .isInstanceOf(IncompleteRefreshException.class).hasMessageContaining("waiting=0 parked=1");
 
-        verify(kafkaTemplate).flush();
+        assertThat(outbox.parked()).containsExactly(Map.entry("AAPL", "not serializable"));
     }
 
     @Test
-    void refreshThrowsWhenSendFutureCompletesExceptionally() {
+    void refreshFailsButKeepsThePriceAndTheEventWhenKafkaIsDown() {
         when(client.getLatestPrices(List.of("AAPL"))).thenReturn(Map.of("AAPL", BigDecimal.valueOf(150)));
         when(kafkaTemplate.send(anyString(), anyString(), any(PriceUpdatedEvent.class)))
-                .thenReturn(CompletableFuture.failedFuture(new RuntimeException("broker rejected")));
+                .thenReturn(CompletableFuture.failedFuture(new TimeoutException("no broker")));
 
         assertThatThrownBy(refreshService::refresh)
-                .isInstanceOf(java.util.concurrent.CompletionException.class)
-                .hasRootCauseInstanceOf(RuntimeException.class)
-                .hasRootCauseMessage("broker rejected");
+                .isInstanceOf(IncompleteRefreshException.class).hasMessageContaining("waiting=1 parked=0");
 
-        verify(kafkaTemplate).flush();
+        verify(priceStore).save(any(AssetPrice.class));
     }
 
+    /** Yahoo and Kafka fail independently of each other: a bad day at Yahoo must not delay yesterday's events. */
     @Test
-    void refreshFlushesAfterSendAndBeforeReturning() {
-        when(client.getLatestPrices(List.of("AAPL"))).thenReturn(Map.of("AAPL", BigDecimal.valueOf(150)));
-        when(kafkaTemplate.send(eq("market-prices"), eq("AAPL"), any(PriceUpdatedEvent.class)))
+    void eventsOfAnEarlierRunAreSentEvenWhenYahooFails() {
+        outbox.add(List.of(new PriceUpdatedEvent("MSFT", BigDecimal.valueOf(300))));
+        when(client.getLatestPrices(List.of("AAPL"))).thenThrow(new IllegalStateException("Yahoo is down"));
+        when(kafkaTemplate.send(eq("market-prices"), eq("MSFT"), any(PriceUpdatedEvent.class)))
                 .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
 
         refreshService.refresh();
 
-        var inOrder = inOrder(kafkaTemplate);
-        inOrder.verify(kafkaTemplate).send(eq("market-prices"), eq("AAPL"), any(PriceUpdatedEvent.class));
-        inOrder.verify(kafkaTemplate).flush();
-        inOrder.verifyNoMoreInteractions();
+        assertThat(outbox.waiting()).isZero();
+        assertThat(meterRegistry.counter("market.data.refresh.outcome", "result", "provider_error").count()).isEqualTo(1.0);
+    }
+
+    @Test
+    void aFailureAtYahooIsCountedEvenWhenKafkaFailsToo() {
+        outbox.add(List.of(new PriceUpdatedEvent("MSFT", BigDecimal.valueOf(300))));
+        when(client.getLatestPrices(List.of("AAPL"))).thenThrow(new IllegalStateException("Yahoo is down"));
+        when(kafkaTemplate.send(eq("market-prices"), eq("MSFT"), any(PriceUpdatedEvent.class)))
+                .thenReturn(CompletableFuture.failedFuture(new TimeoutException("no broker")));
+
+        assertThatThrownBy(refreshService::refresh).isInstanceOf(IncompleteRefreshException.class);
+
+        assertThat(meterRegistry.counter("market.data.refresh.outcome", "result", "provider_error").count()).isEqualTo(1.0);
     }
 
     @Test
@@ -124,7 +143,7 @@ class MarketDataRefreshServiceTest {
         KafkaTemplate<String, PriceUpdatedEvent> template = mock(KafkaTemplate.class);
 
         MarketDataRefreshService service =
-                new MarketDataRefreshService(priceStore, external, catalog, new KafkaPriceEventPublisher(template), meterRegistry);
+                newRefreshService(priceStore, external, catalog, template);
 
         var tickers = service.resolveTrackedTickers();
         var expected =
@@ -160,7 +179,7 @@ class MarketDataRefreshServiceTest {
                 .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
 
         MarketDataRefreshService service =
-                new MarketDataRefreshService(priceStore, external, supportedCatalog, new KafkaPriceEventPublisher(template), meterRegistry);
+                newRefreshService(priceStore, external, supportedCatalog, template);
 
         service.refresh();
 
@@ -196,7 +215,7 @@ class MarketDataRefreshServiceTest {
         when(template.send(eq("market-prices"), anyString(), any(PriceUpdatedEvent.class)))
                 .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
 
-        new MarketDataRefreshService(priceStore, external, catalog, new KafkaPriceEventPublisher(template), meterRegistry).refresh();
+        newRefreshService(priceStore, external, catalog, template).refresh();
 
         org.mockito.ArgumentCaptor<PriceUpdatedEvent> events = org.mockito.ArgumentCaptor.forClass(PriceUpdatedEvent.class);
         verify(template, org.mockito.Mockito.times(2)).send(eq("market-prices"), anyString(), events.capture());
@@ -221,7 +240,7 @@ class MarketDataRefreshServiceTest {
         when(external.getLatestPrices(List.of("UNI7083-USD")))
                 .thenReturn(Map.of("UNI-USD", new BigDecimal("0.0002")));
 
-        new MarketDataRefreshService(priceStore, external, catalog, new KafkaPriceEventPublisher(template), meterRegistry).refresh();
+        newRefreshService(priceStore, external, catalog, template).refresh();
 
         org.mockito.Mockito.verifyNoInteractions(template);
         assertThat(meterRegistry.counter("market.data.refresh.tickers", "outcome", "skipped").count()).isEqualTo(1.0);

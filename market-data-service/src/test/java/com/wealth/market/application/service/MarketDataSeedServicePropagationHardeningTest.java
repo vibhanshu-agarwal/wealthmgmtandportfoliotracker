@@ -1,5 +1,6 @@
 package com.wealth.market.application.service;
 
+import com.wealth.market.InMemoryPriceEventOutbox;
 import com.wealth.market.adapter.out.kafka.KafkaPriceEventPublisher;
 import com.wealth.market.application.port.out.PriceStore.SeedOutcome;
 import com.wealth.market.application.port.out.PriceStore;
@@ -193,9 +194,8 @@ class MarketDataSeedServicePropagationHardeningTest {
      * published. This prevents Redis from being hydrated with prices for documents that were
      * never persisted to MongoDB.
      *
-     * <p>This is the core ordering guarantee introduced by the Phase 1 fix: events are
-     * collected in {@code pendingEvents} during the loop and published only after
-     * {@code bulk.execute()} returns successfully.
+     * <p>The events are added to the outbox only after {@code bulk.execute()} has returned, and both
+     * belong to one transaction. {@code PriceOutboxIT} checks that against a real MongoDB.
      */
     @Example
     void p1_bulkExecuteThrows_noKafkaSendsOccur() {
@@ -273,7 +273,9 @@ class MarketDataSeedServicePropagationHardeningTest {
                     return CompletableFuture.completedFuture(null);
                 });
 
-        return new MarketDataSeedService(priceStore, registry, new KafkaPriceEventPublisher(kafkaTemplate));
+        var outbox = new InMemoryPriceEventOutbox();
+        return new MarketDataSeedService(new PriceWriter(priceStore, outbox), registry,
+                new PriceEventRelay(outbox, outbox, new KafkaPriceEventPublisher(kafkaTemplate)));
     }
 
     private static List<SeedTicker> loadRegistry() {
