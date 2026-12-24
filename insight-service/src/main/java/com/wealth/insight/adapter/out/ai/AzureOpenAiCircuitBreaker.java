@@ -1,5 +1,7 @@
 package com.wealth.insight.adapter.out.ai;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.openai.errors.OpenAIInvalidDataException;
 import com.openai.errors.OpenAIIoException;
 import com.openai.errors.OpenAIServiceException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
@@ -9,7 +11,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.NestedExceptionUtils;
 
+import java.io.IOException;
 import java.time.Duration;
 
 /**
@@ -43,6 +47,13 @@ class AzureOpenAiCircuitBreaker {
     private static boolean isServiceFailure(Throwable error) {
         return error instanceof OpenAIIoException
                 || error instanceof OpenAIServiceException answer
-                && (answer.statusCode() == 429 || answer.statusCode() >= 500);
+                && (answer.statusCode() == 429 || answer.statusCode() >= 500)
+                || error instanceof OpenAIInvalidDataException && brokeOff(error);
+    }
+
+    /** The answer began and then stopped. Jackson's own exceptions mean that it arrived but is not readable. */
+    private static boolean brokeOff(Throwable error) {
+        Throwable cause = NestedExceptionUtils.getMostSpecificCause(error);
+        return cause instanceof IOException && !(cause instanceof JsonProcessingException);
     }
 }

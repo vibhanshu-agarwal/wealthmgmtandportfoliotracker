@@ -74,7 +74,8 @@ An event that cannot be processed does not stop the others
   `market-prices.insight.DLT` at once.
 - After any other error there are three more tries, 1, 2 and 4 seconds apart. Then the event goes to the same topic.
 - If Redis does not answer, the event itself is fine. It waits, with the events behind it in the same partition,
-  and is tried again at least every 30 seconds until Redis is back.
+  and is tried again until Redis is back. The pause between two tries grows to 30 seconds.
+- If Redis answers with an error, for example because a request limit is used up, that counts as "any other error".
 
 Trend requires at least two distinct observations and usable prices. It is first-to-last change
 over the stored window (at most 10 prices), **not a 24-hour return**. Legacy-only history has no

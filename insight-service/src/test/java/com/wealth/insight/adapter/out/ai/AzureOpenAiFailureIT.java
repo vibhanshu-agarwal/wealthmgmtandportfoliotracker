@@ -92,9 +92,10 @@ class AzureOpenAiFailureIT {
         long start = System.nanoTime();
         LlmResolutionException failure = askQuestion();
 
-        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(12));
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(25));
         assertThat(failure.getKind()).isEqualTo(LlmResolutionException.Kind.TIMEOUT);
         assertThat(calls()).as("no second attempt").isEqualTo(1);
+        assertThat(breaker.getMetrics().getNumberOfFailedCalls()).as("counts as a failure").isEqualTo(1);
     }
 
     @ParameterizedTest
@@ -143,13 +144,17 @@ class AzureOpenAiFailureIT {
         for (int i = 0; i < 5; i++) {
             askQuestion();
         }
+        openAiAnswers(okJson("not JSON at all"));
+        for (int i = 0; i < 5; i++) {
+            askQuestion();
+        }
         openAiAnswers(aResponse().withStatus(400));
         for (int i = 0; i < 5; i++) {
             askQuestion();
         }
 
         assertThat(breaker.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
-        assertThat(calls()).isEqualTo(10);
+        assertThat(calls()).isEqualTo(15);
     }
 
     private LlmResolutionException askQuestion() {

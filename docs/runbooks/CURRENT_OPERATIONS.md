@@ -118,7 +118,7 @@ db.outbox_events.updateOne({ _id: ObjectId("<id>"), status: "PARKED" }, { $set: 
 
 An event that `insight-service` cannot process goes to the topic `market-prices.insight.DLT`, and the service
 logs an error with `[INSIGHT-DLQ]`. No program reads this topic. The headers name the original topic, partition
-and offset, and the error. Reading it needs approval like any other access to the live Kafka:
+and offset, and the error. Reading it needs approval like any other access to the live Kafka (command for the Kafka 4.2 tools or later):
 
 ```bash
 kafka-console-consumer --bootstrap-server <host:port> --command-config <client.properties> \
@@ -127,6 +127,9 @@ kafka-console-consumer --bootstrap-server <host:port> --command-config <client.p
 ```
 
 There is no replay. The next daily refresh sends a new price for each ticker.
+
+The service creates the topic when it starts. If its log then shows `Could not configure topics`, restart it once
+Kafka can be reached. Without the topic, a failed event blocks the events behind it.
 
 ## 5. Rollback and future candidate reliance
 
