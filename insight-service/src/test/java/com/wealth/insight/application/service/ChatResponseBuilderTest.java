@@ -94,7 +94,7 @@ class ChatResponseBuilderTest {
                 List.of(new BigDecimal("178.50"), new BigDecimal("175.00")),
                 new BigDecimal("2.00"), null);
         when(marketData.getTickerSummary("AAPL")).thenReturn(summary);
-        when(aiInsight.getSentiment(eq("AAPL"), any())).thenReturn("Bullish sentiment.");
+        when(aiInsight.getSentiment(eq("AAPL"), eq(summary))).thenReturn("Bullish sentiment.");
 
         ChatResponse resp = builder.build(ResolutionOutcome.resolved("AAPL", "preflight"));
 
@@ -111,7 +111,7 @@ class ChatResponseBuilderTest {
                 List.of(new BigDecimal("1580.00"), new BigDecimal("1540.00")),
                 new BigDecimal("2.60"), null);
         when(marketData.getTickerSummary("HDFCBANK.NS")).thenReturn(summary);
-        when(aiInsight.getSentiment(eq("HDFCBANK.NS"), any())).thenReturn("Bullish.");
+        when(aiInsight.getSentiment(eq("HDFCBANK.NS"), eq(summary))).thenReturn("Bullish.");
 
         ChatResponse resp = builder.build(ResolutionOutcome.resolved("HDFCBANK.NS", "llm"));
 
@@ -127,7 +127,7 @@ class ChatResponseBuilderTest {
                 List.of(new BigDecimal("65000.00"), new BigDecimal("63000.00")),
                 new BigDecimal("3.17"), null);
         when(marketData.getTickerSummary("BTC-USD")).thenReturn(summary);
-        when(aiInsight.getSentiment(eq("BTC-USD"), any())).thenReturn("Bullish.");
+        when(aiInsight.getSentiment(eq("BTC-USD"), eq(summary))).thenReturn("Bullish.");
 
         ChatResponse resp = builder.build(ResolutionOutcome.resolved("BTC-USD", "llm"));
 
@@ -142,7 +142,7 @@ class ChatResponseBuilderTest {
                 List.of(new BigDecimal("1.0850"), new BigDecimal("1.0800")),
                 new BigDecimal("0.46"), null);
         when(marketData.getTickerSummary("EURUSD=X")).thenReturn(summary);
-        when(aiInsight.getSentiment(eq("EURUSD=X"), any())).thenReturn("Neutral.");
+        when(aiInsight.getSentiment(eq("EURUSD=X"), eq(summary))).thenReturn("Neutral.");
 
         ChatResponse resp = builder.build(ResolutionOutcome.resolved("EURUSD=X", "llm"));
 
@@ -176,7 +176,7 @@ class ChatResponseBuilderTest {
         TickerSummary summary = new TickerSummary("AAPL", new BigDecimal("178.50"),
                 List.of(new BigDecimal("178.50")), null, null);
         when(marketData.getTickerSummary("AAPL")).thenReturn(summary);
-        when(aiInsight.getSentiment(eq("AAPL"), any())).thenReturn("Bullish outlook detected.");
+        when(aiInsight.getSentiment(eq("AAPL"), eq(summary))).thenReturn("Bullish outlook detected.");
 
         ChatResponse resp = builder.build(ResolutionOutcome.resolved("AAPL", "preflight"));
 
@@ -189,7 +189,7 @@ class ChatResponseBuilderTest {
         TickerSummary summary = new TickerSummary("AAPL", new BigDecimal("178.50"),
                 List.of(new BigDecimal("178.50")), null, null);
         when(marketData.getTickerSummary("AAPL")).thenReturn(summary);
-        when(aiInsight.getSentiment(eq("AAPL"), any())).thenThrow(
+        when(aiInsight.getSentiment(eq("AAPL"), eq(summary))).thenThrow(
                 new AdvisorUnavailableException("AI down"));
 
         ChatResponse resp = builder.build(ResolutionOutcome.resolved("AAPL", "preflight"));
