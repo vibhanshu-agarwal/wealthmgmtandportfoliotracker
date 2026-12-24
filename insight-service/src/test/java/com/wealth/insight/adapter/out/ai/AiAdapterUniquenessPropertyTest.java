@@ -50,7 +50,8 @@ class AiAdapterUniquenessPropertyTest {
                     MockDepsConfig.class,
                     MockAiInsightService.class,
                     BedrockAiInsightService.class,
-                    AzureOpenAiInsightService.class
+                    AzureOpenAiInsightService.class,
+                    AzureOpenAiCircuitBreaker.class
             );
 
     /**

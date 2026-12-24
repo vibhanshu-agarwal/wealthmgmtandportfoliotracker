@@ -5,6 +5,7 @@ import com.wealth.insight.domain.CompactCatalog;
 import com.wealth.insight.application.port.out.AssetResolutionClient;
 import com.wealth.insight.domain.LlmResolution;
 import com.wealth.insight.domain.LlmResolutionException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -67,9 +68,11 @@ public class AzureOpenAiAssetResolutionClient implements AssetResolutionClient {
             4. Return ONLY the JSON object — no markdown, no explanation, no other text.""";
 
     private final ChatClient chatClient;
+    private final CircuitBreaker breaker;
 
-    public AzureOpenAiAssetResolutionClient(ChatClient.Builder chatClientBuilder) {
+    public AzureOpenAiAssetResolutionClient(ChatClient.Builder chatClientBuilder, CircuitBreaker azureOpenAiBreaker) {
         this.chatClient = chatClientBuilder.build();
+        this.breaker = azureOpenAiBreaker;
     }
 
     /**
@@ -86,11 +89,11 @@ public class AzureOpenAiAssetResolutionClient implements AssetResolutionClient {
         String userContent = buildUserContent(message, catalog);
 
         try {
-            LlmResolutionPayload payload = chatClient.prompt()
+            LlmResolutionPayload payload = breaker.executeSupplier(() -> chatClient.prompt()
                     .system(SYSTEM_PROMPT)
                     .user(userContent)
                     .call()
-                    .entity(LlmResolutionPayload.class);
+                    .entity(LlmResolutionPayload.class));
 
             if (payload == null) {
                 log.warn("AzureOpenAiAssetResolutionClient: LLM returned null entity; " +

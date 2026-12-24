@@ -2,6 +2,7 @@ package com.wealth.insight.adapter.out.ai;
 
 import com.wealth.insight.domain.AdvisorUnavailableException;
 import com.wealth.insight.domain.TickerSummary;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 
@@ -36,7 +37,7 @@ class AzureOpenAiInsightServiceTest {
         when(builder.build().prompt().system(anyString()).user(anyString()).call().content())
                 .thenReturn("AAPL is Bullish. Strong uptrend over last 3 sessions.");
 
-        AzureOpenAiInsightService service = new AzureOpenAiInsightService(builder);
+        AzureOpenAiInsightService service = new AzureOpenAiInsightService(builder, CircuitBreaker.ofDefaults("test"));
 
         String result = service.getSentiment(TICKER, SUMMARY);
 
@@ -49,7 +50,7 @@ class AzureOpenAiInsightServiceTest {
         when(builder.build().prompt().system(anyString()).user(anyString()).call().content())
                 .thenReturn("   ");
 
-        AzureOpenAiInsightService service = new AzureOpenAiInsightService(builder);
+        AzureOpenAiInsightService service = new AzureOpenAiInsightService(builder, CircuitBreaker.ofDefaults("test"));
 
         assertThatThrownBy(() -> service.getSentiment(TICKER, SUMMARY))
                 .isInstanceOf(AdvisorUnavailableException.class)
@@ -63,7 +64,7 @@ class AzureOpenAiInsightServiceTest {
         when(builder.build().prompt().system(anyString()).user(anyString()).call().content())
                 .thenReturn(null);
 
-        AzureOpenAiInsightService service = new AzureOpenAiInsightService(builder);
+        AzureOpenAiInsightService service = new AzureOpenAiInsightService(builder, CircuitBreaker.ofDefaults("test"));
 
         assertThatThrownBy(() -> service.getSentiment(TICKER, SUMMARY))
                 .isInstanceOf(AdvisorUnavailableException.class)
@@ -76,7 +77,7 @@ class AzureOpenAiInsightServiceTest {
         when(builder.build().prompt().system(anyString()).user(anyString()).call().content())
                 .thenThrow(new RuntimeException("401 Unauthorized"));
 
-        AzureOpenAiInsightService service = new AzureOpenAiInsightService(builder);
+        AzureOpenAiInsightService service = new AzureOpenAiInsightService(builder, CircuitBreaker.ofDefaults("test"));
 
         assertThatThrownBy(() -> service.getSentiment(TICKER, SUMMARY))
                 .isInstanceOf(AdvisorUnavailableException.class)
@@ -92,7 +93,7 @@ class AzureOpenAiInsightServiceTest {
         when(builder.build().prompt().system(anyString()).user(anyString()).call().content())
                 .thenThrow(inner);
 
-        AzureOpenAiInsightService service = new AzureOpenAiInsightService(builder);
+        AzureOpenAiInsightService service = new AzureOpenAiInsightService(builder, CircuitBreaker.ofDefaults("test"));
 
         assertThatThrownBy(() -> service.getSentiment(TICKER, SUMMARY))
                 .isSameAs(inner);

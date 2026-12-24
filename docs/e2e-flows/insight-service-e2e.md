@@ -67,6 +67,16 @@ one step: a repeated event changes nothing, and a late one fills the window with
 price. An undated event counts only while the ticker has no dated observation. An event dated in the
 future by mistake stays the newest until that time has passed.
 
+An event that cannot be processed does not stop the others
+([InsightKafkaConfig](../../insight-service/src/main/java/com/wealth/insight/adapter/in/messaging/InsightKafkaConfig.java)):
+
+- An unreadable event, or one without a ticker or a positive price, goes to the dead-letter topic
+  `market-prices.insight.DLT` at once.
+- After any other error there are three more tries, 1, 2 and 4 seconds apart. Then the event goes to the same topic.
+- If Redis does not answer, the event itself is fine. It waits, with the events behind it in the same partition,
+  and is tried again until Redis is back. The pause between two tries grows to 30 seconds.
+- If Redis answers with an error, for example because a request limit is used up, that counts as "any other error".
+
 Trend requires at least two distinct observations and usable prices. It is first-to-last change
 over the stored window (at most 10 prices), **not a 24-hour return**. Legacy-only history has no
 distinct-observation guarantee and yields null trend. The cards label the actual window.
@@ -135,6 +145,13 @@ Resolution fallback and sentiment unavailability are distinct: in the Azure sent
 provider failure raises `AdvisorUnavailableException`; the response builder keeps stored facts
 and adds an unavailable note. It does not silently switch the Azure adapter to the rule-based
 profile. Rule-based source denotes the deterministic adapter.
+
+A call to Azure OpenAI may take 10 seconds, and there is no second attempt. Fetching the token of the managed
+identity is not part of the 10 seconds. The resolver and the sentiment adapter share one
+[circuit breaker](../../insight-service/src/main/java/com/wealth/insight/adapter/out/ai/AzureOpenAiCircuitBreaker.java):
+when half of the last ten calls failed (it starts to count at five calls), the service makes no call for
+60 seconds and answers as after any failed call. Timeouts, connection errors, status 429 and server errors count as
+failures. The Bedrock adapters have neither the limit nor the breaker.
 
 ## 5. Separate portfolio advisor path and limits
 

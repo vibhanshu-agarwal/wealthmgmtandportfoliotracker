@@ -21,6 +21,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-restclient'
     implementation 'org.springframework.boot:spring-boot-starter-kafka'
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+    implementation 'io.github.resilience4j:resilience4j-circuitbreaker'
     implementation platform("org.springframework.ai:spring-ai-bom:${rootProject.ext.springAiVersion}")
     // Bedrock Converse is the AI provider under the `bedrock` profile (Azure OpenAI is below).
     // - Production (Lambda, profile `bedrock`) uses the Lambda execution role's IAM
@@ -45,4 +46,6 @@ dependencies {
     testImplementation "net.jqwik:jqwik:${rootProject.ext.jqwikVersion}"
     testImplementation 'org.springframework.kafka:spring-kafka-test'
     testImplementation 'org.testcontainers:testcontainers'
+    testImplementation 'org.testcontainers:testcontainers-kafka'
+    testImplementation "org.wiremock.integrations:wiremock-spring-boot:${rootProject.ext.wiremockSpringBootVersion}"
 }

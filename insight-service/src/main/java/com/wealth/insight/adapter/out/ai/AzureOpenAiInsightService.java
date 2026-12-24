@@ -4,6 +4,7 @@ import com.wealth.insight.application.port.out.AiInsightService;
 import com.wealth.insight.domain.SentimentSource;
 import com.wealth.insight.domain.AdvisorUnavailableException;
 import com.wealth.insight.domain.TickerSummary;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -49,9 +50,11 @@ public class AzureOpenAiInsightService implements AiInsightService {
             Respond in plain text only.""";
 
     private final ChatClient chatClient;
+    private final CircuitBreaker breaker;
 
-    public AzureOpenAiInsightService(ChatClient.Builder chatClientBuilder) {
+    public AzureOpenAiInsightService(ChatClient.Builder chatClientBuilder, CircuitBreaker azureOpenAiBreaker) {
         this.chatClient = chatClientBuilder.build();
+        this.breaker = azureOpenAiBreaker;
     }
 
     /**
@@ -66,11 +69,11 @@ public class AzureOpenAiInsightService implements AiInsightService {
         String userPrompt = buildPrompt(ticker, summary);
 
         try {
-            String response = chatClient.prompt()
+            String response = breaker.executeSupplier(() -> chatClient.prompt()
                     .system(SYSTEM_PROMPT)
                     .user(userPrompt)
                     .call()
-                    .content();
+                    .content());
 
             if (response == null || response.isBlank()) {
                 throw new AdvisorUnavailableException("Azure OpenAI returned empty response for " + ticker);
