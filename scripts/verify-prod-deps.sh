@@ -5,12 +5,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR/.."
 
 echo "=== Pre-flight: PostgreSQL (Neon) ==="
-./scripts/verify-db.sh
+bash scripts/verify-db.sh
 
 echo "=== Pre-flight: Redis (Upstash) ==="
-./scripts/verify-redis.sh
+bash scripts/verify-redis.sh
 
 echo "=== Pre-flight: Kafka (Aiven) ==="
-./scripts/verify-kafka.sh
+bash scripts/verify-kafka.sh
 
 echo "PASS: All production dependencies are healthy (Neon + Upstash Redis + Aiven Kafka)."
