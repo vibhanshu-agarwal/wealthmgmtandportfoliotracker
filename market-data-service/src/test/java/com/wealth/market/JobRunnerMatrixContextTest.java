@@ -1,5 +1,10 @@
 package com.wealth.market;
 
+import com.wealth.market.adapter.in.job.JobRunnerMatrixValidatorProcessor;
+import com.wealth.market.adapter.in.job.MarketDataRefreshJobRunner;
+import com.wealth.market.adapter.in.job.MarketDataRefreshSuspendedJobRunner;
+import com.wealth.market.adapter.in.job.MarketDataRepairJobRunner;
+import com.wealth.market.application.service.MarketDataRefreshService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -17,8 +22,8 @@ class JobRunnerMatrixContextTest {
                             MarketDataRepairJobRunner.class)
                     .withBean(MarketDataRefreshService.class, () -> mock(MarketDataRefreshService.class))
                     .withBean(
-                            com.wealth.market.repair.MongoMmNsRepairService.class,
-                            () -> mock(com.wealth.market.repair.MongoMmNsRepairService.class));
+                            com.wealth.market.adapter.out.persistence.MongoMmNsRepairService.class,
+                            () -> mock(com.wealth.market.adapter.out.persistence.MongoMmNsRepairService.class));
 
     @Test
     void bothAbsent_activatesNeitherRunner() {

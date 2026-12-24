@@ -1,6 +1,7 @@
 package com.wealth.portfolio;
 
-import com.wealth.portfolio.dto.PortfolioAnalyticsDto;
+import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto;
+import com.wealth.portfolio.application.service.PortfolioAnalyticsService;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

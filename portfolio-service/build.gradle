@@ -48,7 +48,7 @@ tasks.register('specA912ConnectionOriginProbe', JavaExec) {
     group = 'diagnostics'
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'com.wealth.portfolio.seed.rca.SpecA912ConnectionOriginProbe'
+    mainClass = 'com.wealth.portfolio.adapter.out.persistence.diagnostics.SpecA912ConnectionOriginProbe'
 }
 
 tasks.register('specA912StatementHistoryProbe', JavaExec) {
@@ -56,7 +56,7 @@ tasks.register('specA912StatementHistoryProbe', JavaExec) {
     group = 'diagnostics'
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'com.wealth.portfolio.seed.rca.SpecA912StatementHistoryProbe'
+    mainClass = 'com.wealth.portfolio.adapter.out.persistence.diagnostics.SpecA912StatementHistoryProbe'
 }
 
 // Task 7.4 — B1 R-C candidate verification graph. One immutable checkout, one graph: both test

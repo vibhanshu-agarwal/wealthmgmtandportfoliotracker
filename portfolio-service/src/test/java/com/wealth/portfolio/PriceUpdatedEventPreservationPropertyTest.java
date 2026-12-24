@@ -1,5 +1,19 @@
 package com.wealth.portfolio;
 
+import com.wealth.market.events.PriceUpdatedEvent;
+import com.wealth.portfolio.adapter.in.messaging.MalformedEventException;
+import com.wealth.portfolio.adapter.in.messaging.PriceUpdatedEventListener;
+import com.wealth.portfolio.adapter.out.persistence.PortfolioRepository;
+import com.wealth.portfolio.adapter.out.persistence.UserRepository;
+import com.wealth.portfolio.application.FxProperties;
+import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto.HoldingAnalyticsDto;
+import com.wealth.portfolio.application.port.in.PortfolioAnalyticsDto;
+import com.wealth.portfolio.application.port.out.AnalyticsQueryRow;
+import com.wealth.portfolio.application.port.out.FxRateProvider;
+import com.wealth.portfolio.application.service.MarketPriceProjectionService;
+import com.wealth.portfolio.application.service.PortfolioAnalyticsService;
+import com.wealth.portfolio.application.service.SeedTickerRegistry;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -10,13 +24,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.wealth.market.events.PriceUpdatedEvent;
-import com.wealth.portfolio.dto.PortfolioAnalyticsDto;
-import com.wealth.portfolio.dto.PortfolioAnalyticsDto.HoldingAnalyticsDto;
-import com.wealth.portfolio.fx.FxProperties;
-import com.wealth.portfolio.kafka.MalformedEventException;
-import com.wealth.portfolio.seed.SeedTickerRegistry;
-import com.wealth.user.UserRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
@@ -165,6 +172,6 @@ class PriceUpdatedEventPreservationPropertyTest {
                 mock(FxRateProvider.class),
                 fxProperties,
                 seedTickerRegistry,
-                com.wealth.portfolio.freshness.AssetPriceFreshnessProperties.defaults());
+                com.wealth.portfolio.application.AssetPriceFreshnessProperties.defaults());
     }
 }

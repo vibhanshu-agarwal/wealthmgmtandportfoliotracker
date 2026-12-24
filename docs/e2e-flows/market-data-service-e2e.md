@@ -25,7 +25,7 @@ identity, public health exceptions and the read-only-account write rules.
 
 ## 2. HTTP contract
 
-[MarketPriceController](../../market-data-service/src/main/java/com/wealth/market/MarketPriceController.java)
+[MarketPriceController](../../market-data-service/src/main/java/com/wealth/market/adapter/in/web/MarketPriceController.java)
 reads MongoDB through `AssetPriceRepository`.
 
 | Method / path | Current behavior |
@@ -52,7 +52,7 @@ is skipped by owner decision on 2026-09-27 UTC, not performed; removal does not 
 or certify historical data. The rest of
 this source audit retains its `8aa4035b` baseline.
 
-[MarketPriceDto](../../market-data-service/src/main/java/com/wealth/market/MarketPriceDto.java)
+[MarketPriceDto](../../market-data-service/src/main/java/com/wealth/market/adapter/in/web/MarketPriceDto.java)
 includes nullable `currentPrice`, `quoteCurrency`, observation/reference timestamps
 and nullable change fields. Missing requested tickers have null data fields, not a fabricated zero
 price or a fabricated observation time. The change uses a stored previous reference;
@@ -61,11 +61,11 @@ A previous snapshot is not necessarily an exact 24-hour market return.
 
 ## 3. Writes and propagation
 
-[AssetPrice](../../market-data-service/src/main/java/com/wealth/market/AssetPrice.java) is stored in
+[AssetPrice](../../market-data-service/src/main/java/com/wealth/market/domain/AssetPrice.java) is stored in
 MongoDB's `market_prices` collection, keyed by ticker. It holds current price, quote currency,
 update/observation time, and the prior reference price/time.
 
-[MarketPriceService](../../market-data-service/src/main/java/com/wealth/market/MarketPriceService.java)
+[MarketPriceService](../../market-data-service/src/main/java/com/wealth/market/application/service/MarketPriceService.java)
 rolls the prior observation into reference fields, saves MongoDB, then sends
 `PriceUpdatedEvent(ticker, newPrice, quoteCurrency, observedAt, previousReferencePrice,
 previousReferenceAt)` to Kafka topic `market-prices`, keyed by ticker.
@@ -88,15 +88,15 @@ Mongo read alone does not prove downstream convergence. See the
 
 ## 4. Refresh: active catalog and provider-symbol mapping
 
-[MarketDataRefreshService](../../market-data-service/src/main/java/com/wealth/market/MarketDataRefreshService.java)
+[MarketDataRefreshService](../../market-data-service/src/main/java/com/wealth/market/application/service/MarketDataRefreshService.java)
 takes the tracked set from the shared catalog's **ACTIVE** entries, not every MongoDB document.
 The current catalog has 159 ACTIVE entries and one DEPRECATED entry. Catalog/provider symbols
 may differ: the Yahoo lookup uses the configured `providerSymbol`, then maps results back to
 the application's canonical ticker. Renaming a provider symbol does not rename a holding.
 
-The [Yahoo client](../../market-data-service/src/main/java/com/wealth/market/YahooFinanceExternalMarketDataClient.java)
+The [Yahoo client](../../market-data-service/src/main/java/com/wealth/market/adapter/out/yahoo/YahooFinanceExternalMarketDataClient.java)
 fetches sequential batches (default 50) and accumulates results before returning. If **any batch
-ultimately fails after the configured retries**, the complete fetch throws: even successful
+fails**, the complete fetch throws: even successful
 batches from that fetch are discarded, and the refresh writes/publishes none of their prices.
 The refresh catches this provider failure and returns normally with last-known data unchanged;
 therefore a successful Job exit does not prove prices updated. A missing ticker in a successful
@@ -120,7 +120,7 @@ evidence that the refresh populated this Mongo field.
 `market-data-refresh-job` with a **five-field `0 8 * * *` schedule (08:00 UTC)**.
 It runs the market image with `prod,azure`, no web application, and
 `MARKET_DATA_JOB_RUNNER_ENABLED=true`.
-[MarketDataRefreshJobRunner](../../market-data-service/src/main/java/com/wealth/market/MarketDataRefreshJobRunner.java)
+[MarketDataRefreshJobRunner](../../market-data-service/src/main/java/com/wealth/market/adapter/in/job/MarketDataRefreshJobRunner.java)
 invokes one refresh, flushes available tracing, then exits.
 
 The API Container App's [Azure profile](../../market-data-service/src/main/resources/application-azure.yml)
@@ -129,7 +129,7 @@ The Job, not an in-app daily timer in a scale-to-zero API replica, is the Azure 
 
 ### Local / retained AWS
 
-[MarketDataRefreshJob](../../market-data-service/src/main/java/com/wealth/market/MarketDataRefreshJob.java)
+[MarketDataRefreshJob](../../market-data-service/src/main/java/com/wealth/market/adapter/in/job/MarketDataRefreshJob.java)
 is the conditional Spring `@Scheduled` adapter, with hourly default cron when enabled.
 The AWS overlay disables this adapter. Retaining AWS configuration does not establish a working
 scheduled AWS refresh or authorize reactivation.
@@ -137,15 +137,15 @@ scheduled AWS refresh or authorize reactivation.
 ## 5. Seeding and startup: separate from real market observations
 
 The separate manual-only Azure `market-data-repair-job` selects
-[MarketDataRepairJobRunner](../../market-data-service/src/main/java/com/wealth/market/MarketDataRepairJobRunner.java)
+[MarketDataRepairJobRunner](../../market-data-service/src/main/java/com/wealth/market/adapter/in/job/MarketDataRepairJobRunner.java)
 for the fenced legacy `MM.NS` to `M&M.NS` Mongo repair. It enables repair, omits the refresh-runner
 property, has one replica/completion, a 300-second timeout and no Job retry. It does not implement
 automatic cold-start repair or grant authority to run it; source wiring is not a new repair result.
 
-- [LocalMarketDataSeeder](../../market-data-service/src/main/java/com/wealth/market/LocalMarketDataSeeder.java)
+- [LocalMarketDataSeeder](../../market-data-service/src/main/java/com/wealth/market/adapter/in/job/LocalMarketDataSeeder.java)
   is `@Profile("local")` and checks `market.seed.enabled`; it reads the local fixture and
   backfills missing tickers through the price-write service.
-- [MarketDataSeedService](../../market-data-service/src/main/java/com/wealth/market/seed/MarketDataSeedService.java)
+- [MarketDataSeedService](../../market-data-service/src/main/java/com/wealth/market/application/service/MarketDataSeedService.java)
   is a conditional internal golden-state operation. It writes deterministic active-catalog
   prices and sends synthetic prior/current observations. These are **test data**, not Yahoo
   market history. The Azure overlay disables `market-data.seed.enabled`.

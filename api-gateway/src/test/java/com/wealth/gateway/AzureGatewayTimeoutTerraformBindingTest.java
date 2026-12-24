@@ -1,5 +1,6 @@
 package com.wealth.gateway;
 
+import com.wealth.gateway.demo.DemoLoginResetProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;

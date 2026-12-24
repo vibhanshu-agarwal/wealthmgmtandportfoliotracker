@@ -1,6 +1,8 @@
 package com.wealth.portfolio;
 
 import com.wealth.market.events.PriceUpdatedEvent;
+import com.wealth.portfolio.adapter.in.messaging.PriceUpdatedEventListener;
+import com.wealth.portfolio.application.service.MarketPriceProjectionService;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,7 +26,7 @@ import static org.mockito.Mockito.verify;
  * (Property 9) by:
  * <ol>
  *   <li>Building the same {@link ErrorHandlingDeserializer} + {@link JacksonJsonDeserializer}
- *       stack that {@link PortfolioKafkaConfig} wires (same config keys, same trusted-packages
+ *       stack that {@code PortfolioKafkaConfig} wires (same config keys, same trusted-packages
  *       and target-type settings).
  *   <li>Deserializing old-shape and new-shape JSON bytes through that stack.
  *   <li>Invoking {@link PriceUpdatedEventListener#on} with the deserialized event and asserting
@@ -62,11 +64,11 @@ class PriceUpdatedEventConsumerPathTest {
     private MarketPriceProjectionService projectionService;
 
     /**
-     * Build the same deserializer configuration that {@link PortfolioKafkaConfig} uses.
+     * Build the same deserializer configuration that {@code PortfolioKafkaConfig} uses.
      *
      * <p>{@link JacksonJsonDeserializer} enforces that you configure it <em>either</em> via
      * programmatic setters <em>or</em> via {@code configure(Map)} — never both. In the real
-     * {@link PortfolioKafkaConfig} a fresh (unconfigured) instance is handed to
+     * {@code PortfolioKafkaConfig} a fresh (unconfigured) instance is handed to
      * {@code DefaultKafkaConsumerFactory}, which calls {@code configure(Map)} once. Here we
      * replicate the equivalent state using only programmatic setters, which is how the
      * deserializer itself recommends unit-test usage.

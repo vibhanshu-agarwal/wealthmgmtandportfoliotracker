@@ -30,8 +30,8 @@ to `INSIGHT_SERVICE_URL`: base localhost:8083, Compose `insight-service:8083`, o
 `http://insight-service` (ingress forwards to port 8080). JWT and rate-limit rules are in the
 [gateway flow](api-gateway-service-e2e.md).
 
-[InsightController](../../insight-service/src/main/java/com/wealth/insight/InsightController.java)
-and [ChatController](../../insight-service/src/main/java/com/wealth/insight/ChatController.java)
+[InsightController](../../insight-service/src/main/java/com/wealth/insight/adapter/in/web/InsightController.java)
+and [ChatController](../../insight-service/src/main/java/com/wealth/insight/adapter/in/web/ChatController.java)
 serve different pipelines:
 
 | Method / path | Behavior |
@@ -47,9 +47,9 @@ it is not, by itself, evidence that Azure OpenAI failed.
 
 ## 2. Redis market projection, not live Yahoo fetch
 
-[InsightEventListener](../../insight-service/src/main/java/com/wealth/insight/InsightEventListener.java)
+[InsightEventListener](../../insight-service/src/main/java/com/wealth/insight/adapter/in/messaging/InsightEventListener.java)
 consumes Kafka `market-prices`.
-[MarketDataService](../../insight-service/src/main/java/com/wealth/insight/MarketDataService.java)
+[MarketDataService](../../insight-service/src/main/java/com/wealth/insight/application/service/MarketDataService.java)
 maintains:
 
 | Redis key | Purpose |
@@ -79,7 +79,7 @@ Redis views can lag each other; no browser request refreshes Yahoo data.
 
 The request is `{message, ticker?}`; the response is
 `{response, sentimentSource}`.
-[ChatResolutionService](../../insight-service/src/main/java/com/wealth/insight/ChatResolutionService.java)
+[ChatResolutionService](../../insight-service/src/main/java/com/wealth/insight/application/service/ChatResolutionService.java)
 uses:
 
 1. Optional explicit ticker normalization and catalog validation.
@@ -88,7 +88,7 @@ uses:
    the catalog. Invented symbols are not accepted as facts.
 4. On resolution-model failure, deterministic exact/catalog-derived forms only; arbitrary
    names do not become guessed tickers. Ambiguity leads to clarification.
-5. [ChatResponseBuilder](../../insight-service/src/main/java/com/wealth/insight/chat/ChatResponseBuilder.java)
+5. [ChatResponseBuilder](../../insight-service/src/main/java/com/wealth/insight/application/service/ChatResponseBuilder.java)
    handles resolved/no-data, clarification, discovery, comparison redirect and greeting outcomes.
 
 A resolved turn gets numeric price/trend facts from Redis. Currency comes from the catalog;
@@ -110,21 +110,21 @@ The sentiment adapters and asset resolver do **not** have identical profile cove
 | `azure-ai` | Azure OpenAI adapters, Managed Identity/Entra configured in the demo stack | Azure OpenAI resolver |
 | `bedrock`, without `azure-ai` | Retained AWS Bedrock adapters | Mock resolver returning `UNKNOWN`, not a Bedrock resolver |
 
-[MockAssetResolutionClient](../../insight-service/src/main/java/com/wealth/insight/infrastructure/ai/MockAssetResolutionClient.java)
+[MockAssetResolutionClient](../../insight-service/src/main/java/com/wealth/insight/adapter/out/ai/MockAssetResolutionClient.java)
 is selected by `!azure-ai`. Deterministic ticker/catalog preflight still works in local/Bedrock
 profiles; name questions needing the model resolver end in clarification rather than guessed
 tickers. Enabling or changing provider profiles is not part of this audit.
 
-[AzureOpenAiInsightService](../../insight-service/src/main/java/com/wealth/insight/infrastructure/ai/AzureOpenAiInsightService.java)
+[AzureOpenAiInsightService](../../insight-service/src/main/java/com/wealth/insight/adapter/out/ai/AzureOpenAiInsightService.java)
 caches sentiment under a provider-qualified key such as `AZURE_OPENAI:{ticker}`.
-[CacheConfig](../../insight-service/src/main/java/com/wealth/insight/infrastructure/redis/CacheConfig.java)
+[CacheConfig](../../insight-service/src/main/java/com/wealth/insight/adapter/out/redis/CacheConfig.java)
 sets sentiment TTL to 60 minutes. The former portfolio-analysis cache retains a 30-minute TTL
 only for the internal seeder's eviction contract; the advisor writer is removed in current source.
 Its retirement and dependent E2E setup are separate open work. Cache-abstraction
 errors are treated as misses; this does not make the underlying Redis market-data reads immune
 to failure. A miss can incur model latency and cost.
 
-[SentimentSource](../../insight-service/src/main/java/com/wealth/insight/SentimentSource.java)
+[SentimentSource](../../insight-service/src/main/java/com/wealth/insight/domain/SentimentSource.java)
 declares `AZURE_OPENAI`, `BEDROCK` or `RULE_BASED`; responses without sentiment have null source.
 The UI renders source wording from this field rather than guessing from prose. It attributes
 the sentiment implementation, **not** the asset resolver. An Azure-labelled response may be

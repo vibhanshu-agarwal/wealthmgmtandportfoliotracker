@@ -1,13 +1,18 @@
 package com.wealth.insight;
 
+import com.wealth.catalog.SupportedCatalog;
+import com.wealth.insight.adapter.in.web.ChatController;
+import com.wealth.insight.adapter.in.web.GlobalExceptionHandler;
+import com.wealth.insight.adapter.out.ai.StubAssetResolutionClient;
+import com.wealth.insight.application.port.out.AiInsightService;
+import com.wealth.insight.application.service.ChatResolutionService;
+import com.wealth.insight.application.service.ChatResponseBuilder;
+import com.wealth.insight.application.service.MarketDataService;
+import com.wealth.insight.application.service.TickerCatalogService;
+import com.wealth.insight.domain.TickerSummary;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.wealth.catalog.SupportedCatalog;
-import com.wealth.insight.catalog.TickerCatalogService;
-import com.wealth.insight.chat.ChatResponseBuilder;
-import com.wealth.insight.dto.TickerSummary;
-import com.wealth.insight.resolution.StubAssetResolutionClient;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;

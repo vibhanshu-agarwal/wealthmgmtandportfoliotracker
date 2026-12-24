@@ -1,9 +1,13 @@
 package com.wealth.market;
 
+import com.wealth.market.adapter.out.persistence.AssetPriceRepository;
+import com.wealth.market.application.service.MarketPriceService;
+import com.wealth.market.domain.AssetPrice;
+import com.wealth.market.events.PriceUpdatedEvent;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-import com.wealth.market.events.PriceUpdatedEvent;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;

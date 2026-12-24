@@ -1,6 +1,8 @@
 package com.wealth.insight;
 
-import com.wealth.insight.dto.TickerSummary;
+import com.wealth.insight.application.service.MarketDataService;
+
+import com.wealth.insight.domain.TickerSummary;
 import com.wealth.market.events.PriceUpdatedEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -15,7 +17,6 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
-import com.wealth.insight.TestContainerImages;
 
 import java.math.BigDecimal;
 import java.time.Instant;

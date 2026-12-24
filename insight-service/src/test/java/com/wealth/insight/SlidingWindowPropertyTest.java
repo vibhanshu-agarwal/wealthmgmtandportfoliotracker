@@ -1,5 +1,6 @@
 package com.wealth.insight;
 
+import com.wealth.insight.application.service.MarketDataService;
 import com.wealth.market.events.PriceUpdatedEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;

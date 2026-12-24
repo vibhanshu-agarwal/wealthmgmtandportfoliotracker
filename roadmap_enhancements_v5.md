@@ -198,8 +198,8 @@ This is a retention/filing requirement, not approval to delete, push or merge.
   [frontend package](frontend/package.json) and [canonical catalog](config/seed-tickers.json).
 - [Composition master plan](docs/plans/ASSET_PICKER_E2E_MASTER_PLAN.md) and
   [supported-asset task ledger](.kiro/specs/supported-asset-integrity/tasks.md).
-- [Analytics response contract](portfolio-service/src/main/java/com/wealth/portfolio/dto/PortfolioAnalyticsDto.java),
-  [chat controller](insight-service/src/main/java/com/wealth/insight/ChatController.java) and
+- [Analytics response contract](portfolio-service/src/main/java/com/wealth/portfolio/application/port/in/PortfolioAnalyticsDto.java),
+  [chat controller](insight-service/src/main/java/com/wealth/insight/adapter/in/web/ChatController.java) and
   [Settings placeholder](<frontend/src/app/(dashboard)/settings/page.tsx>).
 - [Runbook inventory](docs/runbooks/README.md), [backlog inventory](docs/todos/backlog/README.md)
   and [demo dashboard](docs/plans/ASSET_PICKER_DEMO_PREPARATION_PLAN.md) are the status/evidence

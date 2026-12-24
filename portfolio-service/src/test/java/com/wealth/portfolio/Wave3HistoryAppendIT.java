@@ -1,5 +1,7 @@
 package com.wealth.portfolio;
 
+import com.wealth.portfolio.application.service.MarketPriceProjectionService;
+
 import com.wealth.market.events.PriceUpdatedEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -15,7 +17,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
-import com.wealth.portfolio.TestContainerImages;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -195,7 +196,7 @@ class Wave3HistoryAppendIT {
         // The seed service is invoked by the golden-state seeder in tests via PortfolioSeedServiceIT.
         // Here we verify the cost-basis computation logic directly on the calculator.
         BigDecimal seedPrice = new BigDecimal("100.0000");
-        BigDecimal basis = com.wealth.portfolio.seed.PortfolioSeedService
+        BigDecimal basis = com.wealth.portfolio.application.service.demo.PortfolioSeedService
                 .computeDeterministicCostBasis(seedPrice, "AAPL", "user-001");
 
         // Must be non-zero and non-trivially different from the seed price (in [-20%, +20%])
@@ -218,9 +219,9 @@ class Wave3HistoryAppendIT {
         String ticker = "MSFT";
         String userId = "user-042";
 
-        BigDecimal first  = com.wealth.portfolio.seed.PortfolioSeedService
+        BigDecimal first  = com.wealth.portfolio.application.service.demo.PortfolioSeedService
                 .computeDeterministicCostBasis(seedPrice, ticker, userId);
-        BigDecimal second = com.wealth.portfolio.seed.PortfolioSeedService
+        BigDecimal second = com.wealth.portfolio.application.service.demo.PortfolioSeedService
                 .computeDeterministicCostBasis(seedPrice, ticker, userId);
 
         assertThat(first).isEqualByComparingTo(second);
@@ -231,9 +232,9 @@ class Wave3HistoryAppendIT {
         BigDecimal seedPrice = new BigDecimal("200.0000");
         String userId = "user-001";
 
-        BigDecimal basisAppl  = com.wealth.portfolio.seed.PortfolioSeedService
+        BigDecimal basisAppl  = com.wealth.portfolio.application.service.demo.PortfolioSeedService
                 .computeDeterministicCostBasis(seedPrice, "AAPL", userId);
-        BigDecimal basisMsft  = com.wealth.portfolio.seed.PortfolioSeedService
+        BigDecimal basisMsft  = com.wealth.portfolio.application.service.demo.PortfolioSeedService
                 .computeDeterministicCostBasis(seedPrice, "MSFT", userId);
 
         // Different tickers must generally yield different bases (hash collision would be a false alarm)

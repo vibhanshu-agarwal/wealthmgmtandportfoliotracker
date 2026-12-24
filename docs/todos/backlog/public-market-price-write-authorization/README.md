@@ -19,19 +19,19 @@ as `9c733f6df966c1acff80cdc4b9ddf35285512398`; deployed through run 36259687567 
 The following describes the audited `main@8aa4035b` baseline, not the merged fix. No fresh
 serving-revision read or live exploit was performed during this documentation reconciliation.
 
-[SecurityConfig](../../../../api-gateway/src/main/java/com/wealth/gateway/SecurityConfig.java)
+[SecurityConfig](../../../../api-gateway/src/main/java/com/wealth/gateway/security/SecurityConfig.java)
 requires authentication, not an operator role, for `/api/market/**`.
 [SignupService](../../../../api-gateway/src/main/java/com/wealth/gateway/auth/SignupService.java)
 offers public signup and issues a normal `ro=false` JWT.
-[ReadOnlyEnforcementFilter](../../../../api-gateway/src/main/java/com/wealth/gateway/ReadOnlyEnforcementFilter.java)
+[ReadOnlyEnforcementFilter](../../../../api-gateway/src/main/java/com/wealth/gateway/security/ReadOnlyEnforcementFilter.java)
 blocks this mutation for `ro=true`, not for ordinary signed-in users. The route has the standard
 rate limiter, which is not operator authorization.
 
-[MarketPriceController](../../../../market-data-service/src/main/java/com/wealth/market/MarketPriceController.java)
+[MarketPriceController](../../../../market-data-service/src/main/java/com/wealth/market/adapter/in/web/MarketPriceController.java)
 accepts `POST /api/market/prices/{ticker}` without a role/key check. The service's
-[InternalApiKeyFilter](../../../../market-data-service/src/main/java/com/wealth/market/seed/InternalApiKeyFilter.java)
+[InternalApiKeyFilter](../../../../insight-service/src/main/java/com/wealth/insight/adapter/in/web/InternalApiKeyFilter.java)
 guards `/api/internal/**` only and therefore does not cover this public path.
-[MarketPriceService](../../../../market-data-service/src/main/java/com/wealth/market/MarketPriceService.java)
+[MarketPriceService](../../../../market-data-service/src/main/java/com/wealth/market/application/service/MarketPriceService.java)
 writes the supplied decimal to shared Mongo data with a new observation time, then submits a
 Kafka event. The controller/service do not impose catalog or positive-price validation here.
 

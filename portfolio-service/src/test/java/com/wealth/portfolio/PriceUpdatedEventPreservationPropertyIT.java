@@ -1,8 +1,10 @@
 package com.wealth.portfolio;
 
+import com.wealth.market.events.PriceUpdatedEvent;
+import com.wealth.portfolio.application.service.MarketPriceProjectionService;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.wealth.market.events.PriceUpdatedEvent;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;

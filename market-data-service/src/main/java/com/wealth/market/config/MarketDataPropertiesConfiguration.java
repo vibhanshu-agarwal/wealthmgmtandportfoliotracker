@@ -1,7 +1,7 @@
 package com.wealth.market.config;
 
-import com.wealth.market.ExternalMarketDataProperties;
-import com.wealth.market.MarketSeedProperties;
+import com.wealth.market.adapter.out.yahoo.ExternalMarketDataProperties;
+import com.wealth.market.adapter.in.job.MarketSeedProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 

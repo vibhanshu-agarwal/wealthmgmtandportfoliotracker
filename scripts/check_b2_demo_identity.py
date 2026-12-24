@@ -29,10 +29,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 
 GATEWAY_FILTER = (
-    REPO / "api-gateway/src/main/java/com/wealth/gateway/DemoResetAuthorizationFilter.java"
+    REPO / "api-gateway/src/main/java/com/wealth/gateway/demo/DemoResetAuthorizationFilter.java"
 )
 INITIALIZER = (
-    REPO / "portfolio-service/src/main/java/com/wealth/portfolio/seed/DemoPortfolioInitializer.java"
+    REPO / "portfolio-service/src/main/java/com/wealth/portfolio/application/service/demo/DemoPortfolioInitializer.java"
 )
 V15 = REPO / "portfolio-service/src/main/resources/db/migration/V15__Reconcile_Auth_Seed_Users.sql"
 
