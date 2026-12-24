@@ -135,7 +135,7 @@ class PriceEventDeadLetterIT {
         send(null, JSON.writeValueAsString(new PriceUpdatedEvent(ticker, new BigDecimal("0"))));
         send(null, JSON.writeValueAsString(new PriceUpdatedEvent(ticker, new BigDecimal("250.00"))));
 
-        await().atMost(LIMIT).untilAsserted(() -> assertThat(latestPrice()).isEqualTo("250.00"));
+        awaitPrice();
         await().atMost(LIMIT).untilAsserted(() -> assertThat(deadLettersOfThisTest())
                 .extracting(record -> new String(record.value(), StandardCharsets.UTF_8))
                 .contains("{\"ticker\":")
@@ -160,7 +160,7 @@ class PriceEventDeadLetterIT {
         send("java.lang.String", "\"no event\"");
         send(null, JSON.writeValueAsString(new PriceUpdatedEvent(ticker, new BigDecimal("250.00"))));
 
-        await().atMost(LIMIT).untilAsserted(() -> assertThat(latestPrice()).isEqualTo("250.00"));
+        awaitPrice();
         assertThat(awaitDeadLetter().value()).asString().isEqualTo("\"no event\"");
     }
 
@@ -175,9 +175,7 @@ class PriceEventDeadLetterIT {
             redis.execInContainer("rm", "/tmp/down");
         }
 
-        // The connection of the test needs a moment as well.
-        await().atMost(LIMIT).ignoreExceptionsInstanceOf(DataAccessException.class)
-                .untilAsserted(() -> assertThat(latestPrice()).isEqualTo("250.00"));
+        awaitPrice();
         assertThat(deadLettersOfThisTest()).isEmpty();
     }
 
@@ -187,6 +185,12 @@ class PriceEventDeadLetterIT {
             event.headers().add("__TypeId__", type.getBytes(StandardCharsets.UTF_8));
         }
         producer.send(event).get();
+    }
+
+    /** On a busy machine, or after a Redis outage, the test may not get its own connection at once. */
+    private void awaitPrice() {
+        await().atMost(LIMIT).ignoreExceptionsInstanceOf(DataAccessException.class)
+                .untilAsserted(() -> assertThat(latestPrice()).isEqualTo("250.00"));
     }
 
     private String latestPrice() {

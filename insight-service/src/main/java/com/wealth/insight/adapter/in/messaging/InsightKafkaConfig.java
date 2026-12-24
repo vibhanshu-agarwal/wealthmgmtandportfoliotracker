@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.QueryTimeoutException;
+import org.springframework.data.redis.RedisSystemException;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.ConsumerFactory;
@@ -29,6 +30,7 @@ import org.springframework.kafka.support.serializer.JacksonJsonDeserializer;
 import org.springframework.kafka.support.serializer.JacksonJsonSerializer;
 import org.springframework.util.backoff.ExponentialBackOff;
 
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -95,11 +97,22 @@ class InsightKafkaConfig {
                     record.offset(), DEAD_LETTER_TOPIC, NestedExceptionUtils.getMostSpecificCause(ex).toString());
         }, threeTries);
         handler.addNotRetryableExceptions(MalformedEventException.class);
-        handler.setBackOffFunction((record, ex) ->
-                ex instanceof DataAccessResourceFailureException || ex instanceof QueryTimeoutException
-                        ? untilRedisAnswers : null);
+        handler.setBackOffFunction((record, ex) -> isRedisOutage(ex) ? untilRedisAnswers : null);
         handler.setLogLevel(org.springframework.kafka.KafkaException.Level.WARN);
         return handler;
+    }
+
+    /**
+     * Spring reports a broken connection as a general Redis error, with the I/O error as its cause.
+     *
+     * <p>shortcut: Spring Kafka asks again only when the class of the error changes. An event that met a broken
+     * connection first keeps waiting if Redis then answers it with an error. Give the broken connection an
+     * exception class of its own if that ever happens.
+     */
+    static boolean isRedisOutage(Exception ex) {
+        return ex instanceof DataAccessResourceFailureException || ex instanceof QueryTimeoutException
+                || ex instanceof RedisSystemException
+                        && NestedExceptionUtils.getMostSpecificCause(ex) instanceof IOException;
     }
 
     @Bean
