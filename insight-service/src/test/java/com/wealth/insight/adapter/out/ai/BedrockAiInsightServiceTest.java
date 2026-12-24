@@ -24,9 +24,7 @@ import static org.mockito.Mockito.when;
  * empty-response guard, and exception wrapping all work correctly.
  *
  * <p>Pair with {@link BedrockAiInsightServicePropertyTest}
- * (property-based coverage of {@code buildPrompt}) and the opt-in
- * {@link BedrockLiveSmokeTest} for end-to-end
- * validation against real AWS Bedrock.
+ * (property-based coverage of {@code buildPrompt}).
  */
 class BedrockAiInsightServiceTest {
 
