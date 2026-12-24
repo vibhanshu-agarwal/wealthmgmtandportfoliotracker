@@ -48,7 +48,7 @@ What is **not** here, and why: a saga and a distributed lock library ([ADR-009](
 **The way of a price, from Yahoo to both consumers:**
 
 ```mermaid
-flowchart LR
+flowchart TB
     Y[Yahoo Finance] --> F
 
     subgraph market[market-data-service]
