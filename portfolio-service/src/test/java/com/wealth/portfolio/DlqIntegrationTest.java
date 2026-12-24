@@ -248,6 +248,32 @@ class DlqIntegrationTest {
         .contains("'java.io.File' is not in the trusted packages");
   }
 
+  /** Spring Kafka always trusts java.lang, so the record is readable, but it is no price event. */
+  @Test
+  void aRecordOfAnotherJavaTypeDoesNotBlockTheTopic() throws Exception {
+    String ticker = "INTG_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+    byte[] text = "\"no event\"".getBytes(StandardCharsets.UTF_8);
+    var noEvent = new ProducerRecord<>(TOPIC, ticker, text);
+    noEvent.headers().add("__TypeId__", "java.lang.String".getBytes(StandardCharsets.UTF_8));
+    producer.send(noEvent).get();
+    byte[] event =
+        objectMapper.writeValueAsBytes(
+            new PriceUpdatedEvent(ticker, new BigDecimal("250.00"), "USD", null, null, null));
+    producer.send(new ProducerRecord<>(TOPIC, ticker, event)).get();
+
+    assertThat(awaitDltRecord(ticker).value()).isEqualTo(text);
+    Awaitility.await()
+        .atMost(AWAIT_TIMEOUT)
+        .untilAsserted(
+            () ->
+                assertThat(
+                        jdbcTemplate.queryForObject(
+                            "SELECT COUNT(*) FROM market_prices WHERE ticker = ?",
+                            Integer.class,
+                            ticker))
+                    .isEqualTo(1));
+  }
+
   // -------------------------------------------------------------------------
   // Helpers
   // -------------------------------------------------------------------------

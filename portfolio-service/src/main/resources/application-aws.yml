@@ -15,6 +15,5 @@ fx:
 
 spring:
   cache:
-    # In-memory cache on Lambda — no ElastiCache dependency.
-    # Override to redis if ElastiCache becomes available in a future phase.
+    # Has no effect: CacheConfig provides the Redis CacheManager for this profile.
     type: simple

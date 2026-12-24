@@ -15,6 +15,7 @@ import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
 import java.net.http.HttpClient;
+import java.net.http.HttpClient.Redirect;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -58,7 +59,7 @@ public class OpenErApiRateProvider implements FxRateProvider {
             url = props.aws().ratesUrl();
         }
         var requests = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder().connectTimeout(CONNECT_LIMIT).build());
+                HttpClient.newBuilder().connectTimeout(CONNECT_LIMIT).followRedirects(Redirect.NORMAL).build());
         requests.setReadTimeout(ANSWER_LIMIT);
         this.restClient = builder.baseUrl(url).requestFactory(requests).build();
         this.clock = clock;

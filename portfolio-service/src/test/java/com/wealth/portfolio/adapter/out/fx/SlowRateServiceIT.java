@@ -82,7 +82,8 @@ class SlowRateServiceIT {
 
     private void assertHoldsNoConnection(Runnable request) throws Exception {
         CompletableFuture<Void> running = CompletableFuture.runAsync(request);
-        // accept() returns once the request waits for the rates.
+        // accept() returns once the request waits for the rates. Each test costs one failed fetch, and after
+        // three the circuit breaker is open and no request arrives here.
         try (var stalled = rateService.accept()) {
             assertThat(stalled.isConnected()).isTrue();
             assertThat(dataSource.unwrap(HikariDataSource.class).getHikariPoolMXBean().getActiveConnections())

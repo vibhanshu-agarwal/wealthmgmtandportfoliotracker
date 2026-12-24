@@ -176,9 +176,9 @@ transactionally writes `market_prices` and `market_price_history` through
   through the Kafka error/DLT configuration. This is not a universal exactly-once guarantee.
 
 `PriceUpdatedEventListener` consumes `market-prices`; rejected poison records go to
-`market-prices.DLT` with their original bytes. Its reader logs where the record came from, the error and
-the first 500 characters. It reads plain bytes, and a record it cannot log is skipped, not sent on.
-Only event types from `com.wealth.market.events` are accepted. PostgreSQL is the portfolio valuation projection, not a request-time Yahoo
+`market-prices.DLT`. An unreadable record keeps its original bytes. The topic's reader logs where the
+record came from, the error and the first 500 characters. It reads plain bytes, and a record it cannot
+log is skipped, not sent on. An event type from outside `com.wealth.market.events` is not accepted. PostgreSQL is the portfolio valuation projection, not a request-time Yahoo
 lookup. Event tracing is enabled, but delivery/lag is not rechecked by this document audit.
 
 ## 7. Reset is a holdings operation, not market-history generation

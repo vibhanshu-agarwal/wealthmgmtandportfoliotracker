@@ -128,7 +128,8 @@ class OpenErApiRateProviderIntegrationTest {
 
     @Test
     void aStalledRateServiceAnswersWithinTheLimit_alsoForManyRequests() {
-        serviceAnswers(rates("0.80").withFixedDelay(8_000));
+        // Some bytes arrive all the time, so a limit on the wait for the first byte would not help.
+        serviceAnswers(rates("0.80").withChunkedDribbleDelay(20, 8_000));
 
         long start = System.nanoTime();
         assertThat(ratesOfManyCallers()).hasSize(CALLERS).containsOnly(ExchangeRates.NONE);

@@ -49,10 +49,11 @@ class PortfolioKafkaConfig {
 
     @Bean
     ProducerFactory<Object, Object> dlqProducerFactory(KafkaProperties kafkaProperties) {
-        // An unreadable record arrives here as byte[] and keeps its original bytes.
+        // An unreadable record arrives here as byte[] and keeps its original bytes. Every other type is
+        // accepted too, because a record that cannot be sent would block its partition.
         var values = new DelegatingByTypeSerializer(Map.of(
                 byte[].class, new ByteArraySerializer(),
-                PriceUpdatedEvent.class, new JacksonJsonSerializer<>()));
+                Object.class, new JacksonJsonSerializer<>()), true);
         Map<String, Object> props = new HashMap<>(kafkaProperties.buildProducerProperties());
         props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         var factory = new DefaultKafkaProducerFactory<Object, Object>(props);
