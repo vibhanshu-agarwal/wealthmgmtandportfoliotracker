@@ -658,11 +658,11 @@ export function HoldingsTable() {
 
         {/* ── Totals footer ── */}
         {rows.length > 0 && (
-          <div className="flex items-center justify-between border-t border-border px-6 py-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-6 py-3 text-sm">
             <span className="font-semibold text-muted-foreground">
               Total ({rows.length} assets)
             </span>
-            <div className="flex items-center gap-8">
+            <div className="flex flex-wrap items-center justify-end gap-x-8 gap-y-2">
               <div className="text-right">
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
                   Value

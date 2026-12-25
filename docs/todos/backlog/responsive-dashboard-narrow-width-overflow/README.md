@@ -1,10 +1,40 @@
 # Responsive dashboard: Portfolio and Overview horizontal overflow at narrow widths
 
-**Status:** Open — explicitly accepted for the desktop-only demo on 2026-09-20.
+**Status:** Closed — fixed on branch `claude/frontend-fixes-2026-12-25` on 2026-12-25; not yet merged or
+deployed. Previously accepted for the desktop-only demo on 2026-09-20.
 **Priority:** Medium
-**Implementation owner:** unassigned; not started.
+**Implementation owner:** Claude.
 **Origin:** Phase 2 of the [demo preparation plan](../../../plans/ASSET_PICKER_DEMO_PREPARATION_PLAN.md),
 observed during the Phase 2.1 responsive-shell proof (PR #297, merge commit `4f288c4a`).
+
+## Resolution
+
+Both recorded attributions were confirmed by measurement. The dashboard shell is `overflow-clip`, so
+`document.scrollingElement` never overflows; `<main>` is the page scroller, and it is what was
+measured (`scrollWidth` / `clientWidth` in px, headless Chromium, local static export, mocked API,
+five holdings, picker and reset flags on):
+
+| Page | Width | Before | After |
+|---|---|---|---|
+| Overview | 320 | 287 / 256 | 256 / 256 |
+| Overview | 375, 768, 1280 | no overflow | no overflow |
+| Portfolio | 320 | 413 / 256 | 256 / 256 |
+| Portfolio | 375 | 413 / 311 | 311 / 311 |
+| Portfolio | 768, 1280 | no overflow | no overflow |
+| Market Data, AI Insights | 320, 375, 768, 1280 | no overflow | no overflow |
+
+`document.scrollingElement` read equal to the viewport width in every case, before and after.
+
+Causes: the range badges in the `PerformanceChart.tsx` header (Overview and Portfolio at 320px), and
+the holdings totals footer in `HoldingsTable.tsx` (Portfolio at 320px and 375px). Both now wrap. The
+holdings table still scrolls inside its own container. Overview and Portfolio at 1280px looked the
+same before and after. A 320px regression test for both pages is in
+`frontend/tests/e2e/unpriced-holding.spec.ts`; it failed before the fix and passes after it.
+
+Not covered: dark theme, Firefox, Safari, real touch devices and Production. Large totals can still be
+tight inside a summary card at 320px; this is not page-level overflow.
+
+The sections below are the entry as it stood while open.
 
 ## Accepted, not fixed
 

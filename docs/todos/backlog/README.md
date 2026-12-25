@@ -71,9 +71,9 @@ additional implementations to perform.
 
 | Status | Count | Meaning |
 |---|---:|---|
-| CLOSED — fixed/completed | 11 | Delivered source or accepted completion evidence; includes deployed/live-validated price-write and advisor-route removals and the test-only header-proof delivery. Closure is limited to each item's scope/cut. |
+| CLOSED — fixed/completed | 12 | Delivered source or accepted completion evidence; includes deployed/live-validated price-write and advisor-route removals and the test-only header-proof delivery. Closure is limited to each item's scope/cut. |
 | CLOSED — superseded | 2 | The architecture/premise was retired. Do not implement the old fix plan. |
-| OPEN | 20 | The original 20 residual items. Includes deferred, parked, mitigated and partially delivered items. Advisor-cleanup follow-ups are subwork, not additional directories. |
+| OPEN | 19 | The original 20 residual items, less narrow-width overflow (closed 2026-12-25). Includes deferred, parked, mitigated and partially delivered items. Advisor-cleanup follow-ups are subwork, not additional directories. |
 | **Total directories** | **33** | Original audit of 30 plus three source-review additions. ROUND2/ROUND3 are historical documents inside one retired item, not additional items. |
 
 Non-blocking, accepted-for-demo, not observed, and unverified are **not** synonyms for fixed.
@@ -95,6 +95,7 @@ the delivered mechanism should be implemented again. Current cloud state was not
 | [Public market-price write authorization](public-market-price-write-authorization/README.md) | #327 (`9c733f6d`), scoped deploy 36259687567 and one owner-run Gate D `REMOVED`, exit 0, with AAPL reads OK. Historical-price integrity is not certified; optional Gate E is skipped by owner decision, not performed. |
 | [Portfolio advisor cross-user authorization](portfolio-advisor-cross-user-authorization/README.md) | #329 (`6a82f3da`), scoped deploy 36285996570 attempt 1 and one owner-run Gate D `REMOVED`, exit 0; summary smoke check passed. Closed by route removal, not a cross-user exploit test or broader authorization proof. Out-of-band Azure changes are not excluded. Retained advisor-code cleanup is merged through #332, not deployed; smoke/config/seed follow-ups remain open. |
 | [Gateway user-header spoofing regression proof](gateway-user-header-spoofing-regression-proof/README.md) | Accepted `c647b6f0` merged through #331 (`d439d3a2`); 88 downstream-capture cases and scoped mutation proof. Test-only delivery, not a production change or exhaustive security certification. |
+| [Narrow-width overflow](responsive-dashboard-narrow-width-overflow/README.md) | Range badges and holdings totals footer wrap; measured 2026-12-25 with a 320px regression test. On branch `claude/frontend-fixes-2026-12-25`, not yet merged or deployed. |
 
 ## Closed — superseded/no longer relevant
 
@@ -119,7 +120,6 @@ the delivered mechanism should be implemented again. Current cloud state was not
 | [Kafka consumer wake/scaling](kafka-consumers-have-no-scale-rule/README.md) | No Kafka scaler; consumers explicitly scale to zero. Decide idle-liveness policy and assess retention; session warm-up is not autonomous wake. |
 | [Supported market-data provider](market-data-yahoo-unofficial-api/README.md) | **Mitigated.** Yahoo cookie/crumb still used; durable provider/coverage/rate-limit and alerting work remains. Symbol repair does not remove provider risk. |
 | [Mocked-chaos 429 E2E](mocked-chaos-429-batch-assertion-redesign/README.md) | Still skipped; deliver controlled-fixture exact batching/no-extra-request and graceful-degradation coverage. |
-| [Narrow-width overflow](responsive-dashboard-narrow-width-overflow/README.md) | **Accepted demo debt, not fixed.** Portfolio 320/375px and Overview 320px need future measured repair; desktop scope does not close them. |
 | [Required deploy-workflow contract](required-deploy-workflow-contract/README.md) | Job remains advisory/unbounded fetch. Reviewed promotion, synchronized inventories and unskipped aggregate proof remain required. |
 | [SERVICE_VERSION / image drift](service-version-image-drift/README.md) | Owners still differ. Define label invariant, reconcile and guard; old concrete tag pairs are historical, not current inventory. |
 | [Wake-preflight hardening](task-8-9-wake-preflight-hardening/README.md) | Five retained source/comment findings plus unproven stub edge. Task 8.9 itself is accepted GO; do not reopen its serving gate. |

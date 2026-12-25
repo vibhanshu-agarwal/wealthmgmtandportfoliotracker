@@ -188,4 +188,18 @@ test.describe("Unpriced holding — every dashboard page stays usable (F1)", () 
     await expect(main.getByText("NVDA", { exact: true })).toBeVisible();
     await expect(main.getByText("$0.00")).toHaveCount(0);
   });
+
+  // The dashboard shell clips the document, so <main> is the element that scrolls the page.
+  for (const [path, testId] of [["/overview", "total-value"], ["/portfolio", "total-value"]]) {
+    test(`${path}: no page-level horizontal overflow at 320 px`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto(path, { waitUntil: "domcontentloaded" });
+      await expect(page.getByTestId(testId)).toHaveText("$2,550.00", { timeout: 15_000 });
+      const content = path === "/overview" ? page.getByText("Portfolio Performance") : rowFor(page, "AAPL");
+      await expect(content).toBeVisible({ timeout: 15_000 });
+      await expect
+        .poll(() => page.locator("main").evaluate((main) => main.scrollWidth - main.clientWidth))
+        .toBeLessThanOrEqual(0);
+    });
+  }
 });

@@ -138,8 +138,8 @@ export function PerformanceChart() {
   return (
     <Card className="col-span-2">
       <CardHeader className="pb-4">
-        <div className="flex items-start justify-between">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-y-2">
+          <div className="flex-1 basis-28">
             <CardTitle className="text-base">Portfolio Performance</CardTitle>
             <CardDescription className="mt-1 flex items-center gap-2 flex-wrap">
               <span>{renderablePoints.length}-day return:</span>
