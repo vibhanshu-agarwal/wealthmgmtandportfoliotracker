@@ -3,6 +3,7 @@ package com.wealth.insight.adapter.out.redis;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.HashOperations;
+import org.springframework.data.redis.core.ListOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.ZSetOperations;
@@ -10,6 +11,7 @@ import org.springframework.data.redis.core.ZSetOperations;
 import java.math.BigDecimal;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,12 +34,10 @@ class RedisPriceWindowStorePropertyTest {
         when(redisTemplate.opsForValue()).thenReturn(values);
         when(redisTemplate.opsForZSet()).thenReturn(zSets);
         when(redisTemplate.opsForHash()).thenReturn(hashes);
+        when(redisTemplate.opsForList()).thenReturn(mock(ListOperations.class));
         when(values.get("market:latest:AAPL")).thenReturn("103");
-        when(zSets.zCard("market:obs:AAPL")).thenReturn(3L);
         when(zSets.range("market:obs:AAPL", 0, -1)).thenReturn(new LinkedHashSet<>(List.of("1", "2", "3")));
-        when(hashes.get("market:obs:price:AAPL", "1")).thenReturn("101");
-        when(hashes.get("market:obs:price:AAPL", "2")).thenReturn("not-a-number");
-        when(hashes.get("market:obs:price:AAPL", "3")).thenReturn("103");
+        when(hashes.entries("market:obs:price:AAPL")).thenReturn(Map.of("1", "101", "2", "not-a-number", "3", "103"));
 
         assertThat(store.load("AAPL")).isEqualTo(new RedisPriceWindowStore.PriceWindow(
                 new BigDecimal("103"), List.of(new BigDecimal("103"), new BigDecimal("101")), true));
