@@ -268,9 +268,6 @@ module "api_gateway" {
     SPRING_DATASOURCE_PASSWORD = var.postgres_password
     REDIS_URL                  = var.redis_url
     INTERNAL_API_KEY           = var.internal_api_key
-    KAFKA_BOOTSTRAP_SERVERS    = var.kafka_bootstrap_servers
-    KAFKA_SASL_USERNAME        = var.kafka_sasl_username
-    KAFKA_SASL_PASSWORD        = var.kafka_sasl_password
   }
 
   secrets = {
@@ -284,9 +281,6 @@ module "api_gateway" {
     SPRING_DATASOURCE_PASSWORD = var.postgres_password
     REDIS_URL                  = var.redis_url
     INTERNAL_API_KEY           = var.internal_api_key
-    KAFKA_BOOTSTRAP_SERVERS    = var.kafka_bootstrap_servers
-    KAFKA_SASL_USERNAME        = var.kafka_sasl_username
-    KAFKA_SASL_PASSWORD        = var.kafka_sasl_password
   }
 }
 

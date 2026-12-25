@@ -78,7 +78,6 @@ infrastructure/terraform/terraform.tfvars
 infrastructure/terraform/azure/backend-azure.hcl
 # Azure Terraform working files
 infrastructure/terraform/azure/.terraform/
-infrastructure/terraform/azure/.terraform.lock.hcl
 infrastructure/terraform/azure/terraform.tfstate*
 infrastructure/terraform/azure/tfplan*
 infrastructure/terraform/azure/scripts/__pycache__/

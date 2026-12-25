@@ -81,6 +81,15 @@ def _read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
+# Third-party actions are pinned to commits; the workflow line carries the release as a comment.
+CHECKOUT_PIN = "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+SETUP_PYTHON_PIN = "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065"
+SETUP_NODE_PIN = "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020"
+UPLOAD_PIN = "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
+AZURE_LOGIN_PIN = "azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2"
+SWA_PIN = "Azure/static-web-apps-deploy@1a947af9992250f3bc2e68ad0754c0b0c11566c9"
+
+
 def _without_comments(text: str) -> str:
     return "\n".join(
         line for line in text.splitlines() if not line.lstrip().startswith("#")
@@ -214,6 +223,10 @@ def _run_lines(step: str) -> list[str]:
     raise AssertionError("step has no run:")
 
 
+# The one inline comment allowed: the release behind a commit pin, and nothing else on the line.
+_PIN_LINE = re.compile(r" *(?:- )?uses: [\w./-]+@[0-9a-f]{40} # v\d+(?:\.\d+)*")
+
+
 def _assert_no_inline_comments(testcase: unittest.TestCase, text: str, label: str) -> None:
     """Whole-line comments are stripped before the pinned assertions run; an inline
     ``key: value  # ...`` comment would survive that and could satisfy an ``assertIn``."""
@@ -222,7 +235,9 @@ def _assert_no_inline_comments(testcase: unittest.TestCase, text: str, label: st
     offenders = [
         line.strip()
         for line in text[jobs_at.start():].splitlines()
-        if not line.lstrip().startswith("#") and re.search(r"\S\s+#", line)
+        if not line.lstrip().startswith("#")
+        and re.search(r"\S\s+#", line)
+        and not _PIN_LINE.fullmatch(line)
     ]
     testcase.assertEqual(
         offenders,
@@ -841,8 +856,8 @@ class TestDispatcherRouting(unittest.TestCase):
         self.assertEqual(
             set(re.findall(r"uses:\s*(\S+)", self.code)),
             {
-                "actions/checkout@v4",
-                "actions/setup-python@v5",
+                CHECKOUT_PIN,
+                SETUP_PYTHON_PIN,
                 "./.github/workflows/deploy-azure.yml",
                 "./.github/workflows/deploy-azure-frontend.yml",
                 "./.github/workflows/deploy-aws.yml",
@@ -874,8 +889,8 @@ class TestDispatcherRouting(unittest.TestCase):
                 "  validate:",
                 "    runs-on: ubuntu-latest",
                 "    steps:",
-                "      - uses: actions/checkout@v4",
-                "      - uses: actions/setup-python@v5",
+                f"      - uses: {CHECKOUT_PIN} # v4.4.0",
+                f"      - uses: {SETUP_PYTHON_PIN} # v5.6.0",
                 "        with:",
                 '          python-version: "3.12"',
                 "      - name: Validate dispatch inputs",
@@ -1099,11 +1114,11 @@ class TestFrontendOnlyWorkflow(unittest.TestCase):
         self.assertEqual(
             used,
             {
-                "actions/checkout@v4",
-                "azure/login@v2",
-                "actions/setup-node@v4",
-                "Azure/static-web-apps-deploy@v1",
-                "actions/upload-artifact@v4",
+                CHECKOUT_PIN,
+                AZURE_LOGIN_PIN,
+                SETUP_NODE_PIN,
+                SWA_PIN,
+                UPLOAD_PIN,
             },
         )
 
@@ -1194,10 +1209,10 @@ class TestFrontendOnlyWorkflow(unittest.TestCase):
             ],
         )
 
-    CHECKOUT = ["      - name: Checkout code", "        uses: actions/checkout@v4"]
+    CHECKOUT = ["      - name: Checkout code", f"        uses: {CHECKOUT_PIN} # v4.4.0"]
     LOGIN = [
         "      - name: Azure login (OIDC)",
-        "        uses: azure/login@v2",
+        f"        uses: {AZURE_LOGIN_PIN} # v2.3.2",
         "        with:",
         "          client-id: ${{ secrets.AZURE_CLIENT_ID }}",
         "          tenant-id: ${{ secrets.AZURE_TENANT_ID }}",
@@ -1384,7 +1399,7 @@ class TestFrontendOnlyWorkflow(unittest.TestCase):
 
     def test_only_the_snapshot_and_assert_jobs_log_in_to_azure_and_only_for_reads(self):
         for name, job in self.jobs.items():
-            has_login = "azure/login@v2" in job
+            has_login = AZURE_LOGIN_PIN in job
             self.assertEqual(
                 has_login, name in ("snapshot-before", "assert-backends-unchanged"), name
             )

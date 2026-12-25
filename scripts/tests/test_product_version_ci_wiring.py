@@ -68,8 +68,8 @@ TAG_WORKFLOW_SHAPE = [
     "  product-version:",
     "    runs-on: ubuntu-latest",
     "    steps:",
-    "      - uses: actions/checkout@v4",
-    "      - uses: actions/setup-python@v5",
+    "      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0",
+    "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0",
     "        with:",
     '          python-version: "3.12"',
     "      - name: Validate product release tag",
@@ -129,6 +129,8 @@ def _load(name: str, path: Path):
 # ones every other workflow contract in this repository is built on.
 _sibling = _load("deploy_frontend_only_contract", SIBLING)
 _read = _sibling._read
+CHECKOUT_PIN = _sibling.CHECKOUT_PIN
+SETUP_PYTHON_PIN = _sibling.SETUP_PYTHON_PIN
 _without_comments = _sibling._without_comments
 _jobs = _sibling._jobs
 _named_block = _sibling._named_block
@@ -383,7 +385,7 @@ class StaticGuardContractTest(unittest.TestCase):
         # Every step must be visible to the name-based checks; an unnamed step would not be.
         self.assertEqual(len(re.findall(r"(?m)^      - uses: ", self.guard)) + len(names),
                          _step_count(self.guard))
-        python_setup = self.guard.index("uses: actions/setup-python@v5")
+        python_setup = self.guard.index(f"uses: {SETUP_PYTHON_PIN}")
         for name in ("Validate release-tag workflow schema", "Product version contract"):
             with self.subTest(step=name):
                 self.assertGreater(self.guard.index(f"- name: {name}"), python_setup)
@@ -427,7 +429,7 @@ class ReleaseTagWorkflowTest(unittest.TestCase):
     def test_one_job_with_only_checkout_python_and_the_validation_step(self):
         self.assertEqual(["product-version"], list(self.jobs))
         job = self.jobs["product-version"]
-        self.assertEqual({"actions/checkout@v4", "actions/setup-python@v5"},
+        self.assertEqual({CHECKOUT_PIN, SETUP_PYTHON_PIN},
                          set(re.findall(r"uses:\s*(\S+)", job)))
         self.assertEqual(["Validate product release tag"], _step_names(job))
         self.assertEqual(3, _step_count(job))
@@ -482,7 +484,7 @@ class AzureImageMatrixTest(unittest.TestCase):
         self.assertEqual(["Build Azure service image", "Run API Gateway probe smoke cases"],
                          _step_names(self.job))
         self.assertEqual(3, _step_count(self.job))
-        self.assertEqual({"actions/checkout@v4"}, set(re.findall(r"uses:\s*(\S+)", self.job)))
+        self.assertEqual({CHECKOUT_PIN}, set(re.findall(r"uses:\s*(\S+)", self.job)))
 
     def test_every_entry_is_built_as_a_full_image_and_none_is_skipped(self):
         # Every entry builds: a conditional or stage-targeted build would leave a Dockerfile's
@@ -491,7 +493,13 @@ class AzureImageMatrixTest(unittest.TestCase):
         self.assertEqual(
             [
                 "      - name: Build Azure service image",
-                '        run: docker build -f "${{ matrix.dockerfile }}" -t "${{ matrix.image }}" .',
+                "        run: |",
+                "          for attempt in 1 2; do",
+                '            docker build -f "${{ matrix.dockerfile }}" -t "${{ matrix.image }}" . && exit 0',
+                '            echo "::warning::Image build attempt $attempt of 3 failed; retrying in $((attempt * 60))s"',
+                "            sleep $((attempt * 60))",
+                "          done",
+                '          docker build -f "${{ matrix.dockerfile }}" -t "${{ matrix.image }}" .',
             ],
             _normalized(step),
         )

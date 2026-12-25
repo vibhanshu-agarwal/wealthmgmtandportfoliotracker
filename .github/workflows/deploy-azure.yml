@@ -88,7 +88,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Resolve service selection
         id: selection
@@ -104,7 +104,7 @@ jobs:
         run: python3 .github/workflows/scripts/resolve_digest_deploy.py --skip-lookup
 
       - name: Azure login (OIDC)
-        uses: azure/login@v2
+        uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2.3.2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -197,10 +197,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Azure login (OIDC)
-        uses: azure/login@v2
+        uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2.3.2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -241,7 +241,7 @@ jobs:
       - name: Publish service digest artifact
         id: upload-service-digest
         if: needs.preflight.outputs.deploy_mode == 'scoped' && needs.preflight.outputs.digest_mode != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: service-digest-${{ matrix.service }}
           path: ${{ runner.temp }}/service-digests/${{ matrix.service }}
@@ -343,9 +343,9 @@ jobs:
     if: needs.preflight.outputs.deploy_mode == 'scoped' && needs.preflight.outputs.digest_mode != 'true'
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Download current-run service digest artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: service-digest-*
           path: ${{ runner.temp }}/service-digest-downloads
@@ -367,7 +367,7 @@ jobs:
           printf '%s\n' '${{ github.run_attempt }}' > "${RUNNER_TEMP}/digest-manifest.run-attempt.txt"
       - name: Upload digest manifest
         id: upload-digest-manifest
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: digest-manifest
           path: |
@@ -392,17 +392,17 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Azure login (OIDC)
-        uses: azure/login@v2
+        uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2.3.2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "24"
           cache: "npm"
@@ -429,8 +429,7 @@ jobs:
           # B2 Wave 10 exposure controls. Sourced from repository *variables*, never
           # secrets or literals: these are not confidential, and an unset variable must
           # expand to the empty string so `parseFeatureFlag` leaves the control disabled.
-          # Both variables are intentionally absent today, which is what keeps the Asset
-          # Picker and the manual demo-reset control out of every production bundle.
+          # Both variables are "true" since 2026-09-20.
           # They belong on this step alone -- `output: "export"` inlines NEXT_PUBLIC_*
           # at build time, so the later SWA upload steps (skip_app_build: true) cannot
           # affect them.
@@ -453,7 +452,7 @@ jobs:
       - name: Deploy to Azure Static Web Apps
         id: swa_deploy
         continue-on-error: true
-        uses: Azure/static-web-apps-deploy@v1
+        uses: Azure/static-web-apps-deploy@1a947af9992250f3bc2e68ad0754c0b0c11566c9 # v1
         with:
           azure_static_web_apps_api_token: ${{ secrets.SWA_DEPLOYMENT_TOKEN }}
           repo_token: ${{ secrets.GITHUB_TOKEN }}
@@ -473,7 +472,7 @@ jobs:
       # This retry step runs only when the first attempt reported failure/timeout.
       - name: Deploy to Azure Static Web Apps (retry)
         if: steps.swa_deploy.outcome != 'success'
-        uses: Azure/static-web-apps-deploy@v1
+        uses: Azure/static-web-apps-deploy@1a947af9992250f3bc2e68ad0754c0b0c11566c9 # v1
         with:
           azure_static_web_apps_api_token: ${{ secrets.SWA_DEPLOYMENT_TOKEN }}
           repo_token: ${{ secrets.GITHUB_TOKEN }}
@@ -500,10 +499,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "24"
           cache: "npm"
@@ -556,7 +555,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Verify live demo data
         run: bash .github/workflows/scripts/verify-azure-demo.sh
@@ -588,10 +587,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Download named digest manifest for scoped compare
         if: needs.preflight.outputs.deploy_mode == 'scoped' && needs.preflight.outputs.digest_mode != 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: digest-manifest
           path: ${{ runner.temp }}
@@ -603,7 +602,7 @@ jobs:
           test "$(cat "$RUNNER_TEMP/digest-manifest.run-attempt.txt")" = "${{ github.run_attempt }}" || { echo "::error::stale digest manifest; Re-run all jobs."; exit 1; }
 
       - name: Azure login (OIDC)
-        uses: azure/login@v2
+        uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2.3.2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
