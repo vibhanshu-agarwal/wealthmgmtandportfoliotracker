@@ -1,6 +1,6 @@
 # Backlog: Unauthenticated Production Actuator Exposure Guard
 
-**Status:** Open — gateway hardening merged and deployed; live-negative proof/remaining assessment incomplete. Audited 2026-09-26 UTC.
+**Status:** CLOSED — fixed, deployed and checked on the live site on 2026-12-25.
 **Owner:** unassigned
 **Tracked in:** Task 3.7 production pre-checks, 2026-09-11
 
@@ -19,20 +19,18 @@ The application fix merged in PR #254 at `006aa9e6`. The published
 binds that source to run `34588465283`, gateway revision `0000081` and 100% traffic;
 the old "deployment pending" statement is superseded. Current `SecurityConfig` allows public
 health and denies other management routes, and `ActuatorExposureSecurityTest` covers sensitive
-GET/POST denial. No accepted live negative management-endpoint proof was located in this audit.
-Do not infer that the old broad exposure persists, or that runtime denial was independently
-verified here. Other-service assessment and a static-guard decision remain open.
+GET/POST denial.
 
-## Follow-up
+## Closure (2026-12-25)
 
-1. Assess whether the other three Container Apps, despite `external_ingress = false`, need the same
-   hardening.
-2. Decide whether `static-guard` should reject broad actuator exposure together with unauthenticated
-   actuator authorization.
-3. After an explicitly approved deployment, verify the serving gateway no longer exposes the
-   management surface publicly.
+1. **Live site:** unauthenticated GET requests to `https://api.vibhanshu-ai-portfolio.dev` answered
+   401 for `/actuator` and its `env`, `beans`, `configprops`, `loggers`, `metrics`, `mappings`,
+   `threaddump`, `gateway/routes`, `refresh` and `prometheus` pages. Only `/actuator/health` is public.
+2. **Other services:** no change needed. They expose `health` and `info` only (market-data-service
+   also `metrics`), have `external_ingress = false`, and the gateway routes only `/api/**`.
+3. **Static guard:** not added. `ActuatorExposureSecurityTest` runs in CI and fails when a management
+   page becomes public.
 
 ## Non-claims
 
-- Does not authorize deployment, a production probe, or an actuator write request.
-- Does not claim that the other Container Apps are exposed.
+- `heapdump` and POST requests were not sent to the live site; the test covers them.

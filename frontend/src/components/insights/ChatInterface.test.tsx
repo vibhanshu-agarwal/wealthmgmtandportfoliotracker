@@ -57,6 +57,14 @@ beforeEach(() => {
   });
 });
 
+// The backend answers 400 above 500 characters.
+describe("ChatInterface — message length", () => {
+  it("limits the message input to 500 characters", () => {
+    renderWithQueryClient();
+    expect(screen.getByRole("textbox")).toHaveAttribute("maxlength", "500");
+  });
+});
+
 // ── Property 4: Chat submission lifecycle ─────────────────────────────────────
 
 describe("ChatInterface — Submission lifecycle", () => {

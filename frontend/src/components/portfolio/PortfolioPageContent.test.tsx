@@ -41,6 +41,8 @@ vi.mock("@/components/charts/PerformanceChart", () => ({ PerformanceChart: () =>
 vi.mock("@/components/charts/AllocationChart", () => ({ AllocationChart: () => <div /> }));
 vi.mock("@/components/portfolio/HoldingsTable", () => ({ HoldingsTable: () => <div /> }));
 
+const DEMO_USER_ID = "00000000-0000-0000-0000-0000000d3110";
+
 const authenticatedSession = {
   data: { userId: "u1", token: "jwt-token", name: "Test", email: "t@example.com" },
   isPending: false,
@@ -172,7 +174,7 @@ describe("PortfolioPageContent — manual reset control (Tasks 6.1/6.2, independ
     vi.stubEnv("NEXT_PUBLIC_ENABLE_DEMO_RESET_CONTROL", undefined);
     mockUseAuthSession.mockReturnValue(authenticatedSession);
     mockUseAuthenticatedUserId.mockReturnValue({
-      userId: "u1",
+      userId: DEMO_USER_ID,
       token: "jwt-token",
       status: "authenticated",
       error: null,
@@ -193,7 +195,7 @@ describe("PortfolioPageContent — manual reset control (Tasks 6.1/6.2, independ
     vi.stubEnv("NEXT_PUBLIC_ENABLE_ASSET_PICKER", undefined);
     mockUseAuthSession.mockReturnValue(authenticatedSession);
     mockUseAuthenticatedUserId.mockReturnValue({
-      userId: "u1",
+      userId: DEMO_USER_ID,
       token: "jwt-token",
       status: "authenticated",
       error: null,
@@ -214,7 +216,7 @@ describe("PortfolioPageContent — manual reset control (Tasks 6.1/6.2, independ
     vi.stubEnv("NEXT_PUBLIC_ENABLE_DEMO_RESET_CONTROL", "true");
     mockUseAuthSession.mockReturnValue(authenticatedSession);
     mockUseAuthenticatedUserId.mockReturnValue({
-      userId: "u1",
+      userId: DEMO_USER_ID,
       token: "jwt-token",
       status: "authenticated",
       error: null,
@@ -248,7 +250,7 @@ describe("PortfolioPageContent — manual reset control (Tasks 6.1/6.2, independ
     vi.stubEnv("NEXT_PUBLIC_ENABLE_DEMO_RESET_CONTROL", undefined);
     mockUseAuthSession.mockReturnValue(authenticatedSession);
     mockUseAuthenticatedUserId.mockReturnValue({
-      userId: "u1",
+      userId: DEMO_USER_ID,
       token: "jwt-token",
       status: "authenticated",
       error: null,
@@ -271,7 +273,7 @@ describe("PortfolioPageContent — manual reset control (Tasks 6.1/6.2, independ
     vi.stubEnv("NEXT_PUBLIC_ENABLE_DEMO_RESET_CONTROL", "true");
     mockUseAuthSession.mockReturnValue(authenticatedSession);
     mockUseAuthenticatedUserId.mockReturnValue({
-      userId: "u1",
+      userId: DEMO_USER_ID,
       token: "jwt-token",
       status: "authenticated",
       error: null,
@@ -287,6 +289,26 @@ describe("PortfolioPageContent — manual reset control (Tasks 6.1/6.2, independ
     );
     expect(screen.getByRole("button", { name: "Edit Holdings" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /reset demo portfolio/i })).toBeInTheDocument();
+  });
+
+  it("does not offer the reset control to a non-demo user", () => {
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_DEMO_RESET_CONTROL", "true");
+    mockUseAuthSession.mockReturnValue(authenticatedSession);
+    mockUseAuthenticatedUserId.mockReturnValue({
+      userId: "u1",
+      token: "jwt-token",
+      status: "authenticated",
+      error: null,
+    });
+    stubPortfolio();
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <PortfolioPageContent />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByRole("button", { name: /reset demo portfolio/i })).not.toBeInTheDocument();
   });
 });
 

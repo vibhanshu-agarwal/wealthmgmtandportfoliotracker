@@ -337,3 +337,34 @@ describe("HoldingsTable — D11: position-level 24h values", () => {
     expect(footer24h()).toBe("—");
   });
 });
+
+describe("HoldingsTable — empty states", () => {
+  function renderWith(holdings: AssetHoldingDTO[]) {
+    mockUsePortfolio.mockReturnValue({ data: { portfolioId: "p1", ownerId: "u1", holdings }, isLoading: false });
+    mockUsePortfolioAnalytics.mockReturnValue({ data: undefined, isLoading: false });
+    render(<HoldingsTable />);
+  }
+  const search = (value: string) =>
+    fireEvent.change(screen.getByPlaceholderText("Search ticker or name…"), { target: { value } });
+
+  it("says the portfolio is empty when there are no holdings", () => {
+    renderWith([]);
+    expect(screen.getByText("Your portfolio is empty. Add assets to get started.")).toBeInTheDocument();
+    expect(screen.queryByText("No holdings match your filter.")).not.toBeInTheDocument();
+  });
+
+  it("says nothing matches when a search excludes every holding", () => {
+    renderWith([holding("AAPL", 200, 2000, 100)]);
+    search("zzz");
+    expect(screen.getByText("No holdings match your filter.")).toBeInTheDocument();
+    expect(screen.queryByText(/your portfolio is empty/i)).not.toBeInTheDocument();
+  });
+
+  it("shows neither message when the search has matches", () => {
+    renderWith([holding("AAPL", 200, 2000, 100)]);
+    search("aap");
+    expect(screen.getByText("AAPL", { selector: "span" })).toBeInTheDocument();
+    expect(screen.queryByText("No holdings match your filter.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/your portfolio is empty/i)).not.toBeInTheDocument();
+  });
+});

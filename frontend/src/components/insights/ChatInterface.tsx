@@ -176,6 +176,7 @@ export function ChatInterface() {
             onChange={(event) => setDraftMessage(event.target.value)}
             disabled={isSubmitDisabled}
             autoComplete="off"
+            maxLength={500}
             data-testid="chat-input"
           />
           <Button

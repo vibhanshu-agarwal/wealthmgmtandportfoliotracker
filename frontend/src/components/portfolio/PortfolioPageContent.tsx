@@ -16,6 +16,9 @@ import { isAssetPickerEnabled, isDemoResetControlEnabled } from "@/lib/config/as
 import { useAuthenticatedUserId } from "@/lib/hooks/useAuthenticatedUserId";
 import { usePortfolio, usePortfolioSummary } from "@/lib/hooks/usePortfolio";
 
+// Same id the backend checks (DemoResetAuthorizationFilter); only this account may reset.
+const DEMO_USER_ID = "00000000-0000-0000-0000-0000000d3110";
+
 // ── Loading skeleton that mirrors the portfolio page layout ───────────────────
 
 function PortfolioPageSkeleton() {
@@ -120,7 +123,7 @@ export function PortfolioPageContent() {
           final placement is still OPEN — see ManualResetControl's own doc comment).
           Proving these two flags independently is an explicit acceptance point:
           neither block below depends on the other's condition. */}
-      {isDemoResetControlEnabled() && portfolio && (
+      {isDemoResetControlEnabled() && userId === DEMO_USER_ID && portfolio && (
         <div className="flex justify-end">
           <ManualResetControl
             userId={userId}

@@ -37,7 +37,7 @@ const retryDelay = (attempt: number) => Math.min(1000 * 2 ** attempt, 8000);
 
 /**
  * Fetches the full market summary map (all tracked tickers, price/trend only).
- * Polls every 60s with a 30s stale window.
+ * Polls every 15 minutes with a 30s stale window.
  *
  * Note: AI sentiment is not included in the list response (to prevent an
  * unbounded Bedrock fan-out that would exceed Lambda timeouts). Use
@@ -50,7 +50,8 @@ export function useMarketSummary() {
     queryFn: () => fetchMarketSummary(token),
     enabled: status === "authenticated" && !!token,
     staleTime: 30_000,
-    refetchInterval: 60_000,
+    // Prices change once a day and each poll costs about 633 Redis commands of a monthly free allowance.
+    refetchInterval: 15 * 60_000,
     retry: retryPolicy,
     retryDelay,
   });
