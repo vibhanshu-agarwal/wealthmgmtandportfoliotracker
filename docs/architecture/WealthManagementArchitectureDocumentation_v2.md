@@ -150,7 +150,7 @@ request after one hour, and uses saved rates for at most 24 hours when a fetch f
 Browser requests read stored Mongo prices. The Azure refresh Job invokes the Yahoo adapter for
 active catalog entries at 08:00 UTC; the API's scheduled task is disabled on Azure.
 Provider-symbol mapping is separate from canonical catalog identity. There are 158 ACTIVE
-entries and one DEPRECATED entry at this source cut; that is not guaranteed feed coverage.
+entries and two DEPRECATED entries at this source cut; that is not guaranteed feed coverage.
 A Yahoo batch is tried up to three times. If it still fails, the other batches are saved and sent anyway.
 If a batch failed, a price could not be saved, nothing was updated or Kafka did not take every event,
 the Job fails (exit 1, no ACA Job retry) after the Mongo writes; the next run sends the waiting
