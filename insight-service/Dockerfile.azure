@@ -16,9 +16,10 @@
 # ARG must be declared BEFORE the first FROM so it is a "global" build arg
 # usable in a later FROM line. ARGs declared between FROM stages are stage-scoped
 # and BuildKit rejects their use in subsequent FROM instructions.
-ARG RUNTIME_BASE=mcr.microsoft.com/openjdk/jdk:21-mariner
+# Pinned by digest so a rebuild cannot silently change the JDK; bump both lines together.
+ARG RUNTIME_BASE=mcr.microsoft.com/openjdk/jdk:21-mariner@sha256:3d82d5c8ca4e885a1ed7fe6a2a89c7e527b6f5e469fdd302851bd082180024bd
 
-FROM mcr.microsoft.com/openjdk/jdk:21-mariner AS builder
+FROM mcr.microsoft.com/openjdk/jdk:21-mariner@sha256:3d82d5c8ca4e885a1ed7fe6a2a89c7e527b6f5e469fdd302851bd082180024bd AS builder
 
 WORKDIR /workspace
 
@@ -69,4 +70,8 @@ COPY --from=builder /workspace/insight-service/build/libs/*.jar app.jar
 
 EXPOSE 8083
 
-ENTRYPOINT ["java", "-jar", "/app.jar"]
+# Numeric UID so the platform can verify non-root; no passwd entry is needed.
+USER 10001:10001
+
+# Exit on OOM so the platform restarts the replica instead of leaving it half-alive.
+ENTRYPOINT ["java", "-XX:+ExitOnOutOfMemoryError", "-jar", "/app.jar"]
