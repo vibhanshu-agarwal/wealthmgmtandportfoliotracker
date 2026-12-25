@@ -39,7 +39,7 @@ test.describe("Mocked Chaos Tests (Error Boundaries)", () => {
   //   3. requestCount thus counts BATCHES, not retries: ceil(uniqueTickers / 25).
   //      It happened to pass at <= 3 only because the pre-Wave-0 dev identity held
   //      2 tickers (1 batch). B1 Wave 0 switched the shared login helper to the
-  //      Golden-State identity (159 active catalog tickers -> 7 batches), so the
+  //      Golden-State identity (158 active catalog tickers -> 7 batches), so the
   //      assertion now fails deterministically at 7. The mismatch predates Wave 0;
   //      Wave 0 only exposed it.
   // Retry policy is already covered directly by QueryProvider.test.ts; batch
@@ -66,7 +66,7 @@ test.describe("Mocked Chaos Tests (Error Boundaries)", () => {
     // The waitForTimeout and the `<= 3` bound assume retry/backoff, but there is
     // no retry on this path: `requestCount` measures ticker-BATCH cardinality
     // (ceil(uniqueTickers / MARKET_PRICE_BATCH_SIZE)), not retry attempts. It is
-    // 7 under the Golden-State identity (159 active tickers), so this assertion
+    // 7 under the Golden-State identity (158 active tickers), so this assertion
     // fails deterministically -- which is why the test is skipped, not because
     // any backoff logic regressed.
     await page.waitForTimeout(5000);

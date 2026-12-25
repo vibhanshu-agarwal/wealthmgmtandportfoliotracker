@@ -99,7 +99,7 @@ Mongo read alone does not prove downstream convergence. See the
 
 [MarketDataRefreshService](../../market-data-service/src/main/java/com/wealth/market/application/service/MarketDataRefreshService.java)
 takes the tracked set from the shared catalog's **ACTIVE** entries, not every MongoDB document.
-The current catalog has 159 ACTIVE entries and one DEPRECATED entry. Catalog/provider symbols
+The current catalog has 158 ACTIVE entries and two DEPRECATED entries. Catalog/provider symbols
 may differ: the Yahoo lookup uses the configured `providerSymbol`, then maps results back to
 the application's canonical ticker. Renaming a provider symbol does not rename a holding.
 

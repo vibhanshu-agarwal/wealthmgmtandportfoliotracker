@@ -1730,7 +1730,7 @@
     "assetClass": "CRYPTO",
     "quoteCurrency": "USD",
     "basePrice": 0.775,
-    "lifecycleStatus": "ACTIVE"
+    "lifecycleStatus": "DEPRECATED"
   },
   {
     "ticker": "ICP-USD",
