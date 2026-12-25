@@ -105,8 +105,8 @@ their old "not started" and "next" statements are not the current work queue.
 ### Later Delivery — Supported Catalog, Asset Picker and Demo Analytics ✅
 
 - **Supported catalog:** root `config/seed-tickers.json` is packaged by the consuming services;
-  `common-catalog` provides catalog behavior. Source currently contains 159 ACTIVE entries and one
-  DEPRECATED entry. Catalog membership does not guarantee that Yahoo returns a fresh price.
+  `common-catalog` provides catalog behavior. Source currently contains 158 ACTIVE entries and two
+  DEPRECATED entries. Catalog membership does not guarantee that Yahoo returns a fresh price.
 - **Composition:** `/api/assets`, the picker/edit dialog, quantity validation, versioned composition
   writes, isolation and demo reset were delivered through the Spec A/B1/B2 work. Do not reimplement
   v4's obsolete "no picker or endpoint" gap.

@@ -362,7 +362,7 @@ account safety and validation/restore procedures.
 
 ### Supported Baseline Tickers (Examples)
 
-The root catalog currently contains 159 ACTIVE entries and one DEPRECATED entry. Provider coverage
+The root catalog currently contains 158 ACTIVE entries and two DEPRECATED entries. Provider coverage
 and fresh prices are separate facts; some held tickers may be missing/stale even if catalog-valid.
 Examples (not a guarantee of today's availability):
 

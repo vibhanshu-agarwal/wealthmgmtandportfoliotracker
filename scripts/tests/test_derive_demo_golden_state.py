@@ -16,10 +16,10 @@ CATALOG = REPO / "config" / "seed-tickers.json"
 sys.path.insert(0, str(REPO / "scripts"))
 
 EXPECTED_CATALOG_SHA256 = (
-    "518337754AFDC579A45788096AAA4B6795ECE94EB3814A33FC3D7B933CB6E711"
+    "A888F8157D740ECD01855BC220A130BD87D15F4F37EAB20490C34C683DC78689"
 )
 EXPECTED_TOTAL_ENTRIES = 160
-EXPECTED_ACTIVE_ENTRIES = 159
+EXPECTED_ACTIVE_ENTRIES = 158
 DEMO_USER_ID = "00000000-0000-0000-0000-0000000d3110"
 ANCHOR = "2020-01-01T00:00:00Z"
 
@@ -102,6 +102,7 @@ class DeriveDemoGoldenStateTest(unittest.TestCase):
         document = run_oracle()
         tickers = {row["assetTicker"] for row in document["wireHoldings"]}
         self.assertNotIn("TATAMOTORS.NS", tickers)
+        self.assertNotIn("FTM-USD", tickers)
         self.assertEqual(document["metadata"]["activeEntryCount"], EXPECTED_ACTIVE_ENTRIES)
 
     def test_derive_golden_state_identity_not_selectable(self) -> None:
