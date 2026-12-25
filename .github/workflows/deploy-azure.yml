@@ -429,8 +429,7 @@ jobs:
           # B2 Wave 10 exposure controls. Sourced from repository *variables*, never
           # secrets or literals: these are not confidential, and an unset variable must
           # expand to the empty string so `parseFeatureFlag` leaves the control disabled.
-          # Both variables are intentionally absent today, which is what keeps the Asset
-          # Picker and the manual demo-reset control out of every production bundle.
+          # Both variables are "true" since 2026-09-20.
           # They belong on this step alone -- `output: "export"` inlines NEXT_PUBLIC_*
           # at build time, so the later SWA upload steps (skip_app_build: true) cannot
           # affect them.
