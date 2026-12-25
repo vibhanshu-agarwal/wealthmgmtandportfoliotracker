@@ -26,7 +26,7 @@ when choosing work later.
 Both public price-write and advisor IDOR routes were removed, deployed and own-scope
 live-checked. This is not exhaustive security certification or proof that historical prices
 were never changed. Gate E was skipped by the owner, not performed. Header regression proof
-is merged test-only delivery. The advisor code cleanup is merged **but not deployed**.
+is merged test-only delivery. The advisor code cleanup was not deployed at that cut; it is live since 24 December 2026.
 
 Still-open advisor follow-ups are the active-sentiment replacements for deleted live smoke
 tests, inert portfolio-URL configuration in Compose/parked AWS, and a separate decision on
@@ -34,7 +34,20 @@ the retained seed route/cache and dependent E2E setup. See the
 [advisor disposition](../todos/backlog/portfolio-advisor-cross-user-authorization/README.md).
 They do not reopen the closed IDOR or silently become required demo fixes.
 
-Historical serving basis, not a current Azure inventory:
+**Live versions, read in Azure on 25 December 2026:**
+
+| Component | Source and deploy run | Revision, digest prefix |
+|---|---|---|
+| Insight | `main@c936735e` (#352); run [51748040995](https://github.com/vibhanshu-agarwal/wealthmgmtandportfoliotracker/actions/runs/51748040995) | `--0000084`, `c7fd0f91` |
+| Portfolio | `main@c936735e` (#352); run [51748040995](https://github.com/vibhanshu-agarwal/wealthmgmtandportfoliotracker/actions/runs/51748040995) | `--0000100`, `17f6f9ed` |
+| Market-data and refresh Job | `main@6b8e01d3` (#350); run [51667518555](https://github.com/vibhanshu-agarwal/wealthmgmtandportfoliotracker/actions/runs/51667518555) | `--0000083`, `59de341e` |
+| Gateway, frontend | Unchanged, as in the table below | Gateway `--0000081`, `090ad3ba` |
+
+These deployments brought the hexagonal packages, the outbox, dead letters and retries (#339 to #350)
+and three fixes (#351, #352) live. With all of them in place, a price run started by hand on
+25 December saved 156 prices and sent all 156 events. Yahoo returned no price for three tickers.
+
+Historical serving basis of 28 September 2026:
 
 | Component | Accepted recorded basis | Limits |
 |---|---|---|
@@ -42,7 +55,7 @@ Historical serving basis, not a current Azure inventory:
 | Gateway / portfolio | #320 deploy records; gateway revision `--0000081`, portfolio `--0000098` | Later scoped deploy comparisons reported these unchanged; selected-field snapshots are not full configuration attestation. |
 | Market-data and refresh Job | #327 merge `9c733f6d`; deploy run [36259687567](https://github.com/vibhanshu-agarwal/wealthmgmtandportfoliotracker/actions/runs/36259687567); app `--0000082`, digest prefix `48a649c0` | One non-numeric POST returned 404; a price read succeeded. No retrospective price audit. |
 | Insight | #329 merge `6a82f3da`; deploy run [36285996570](https://github.com/vibhanshu-agarwal/wealthmgmtandportfoliotracker/actions/runs/36285996570), attempt 1; `--0000082`, digest prefix `aa1e9e3c` | One own-ID analyze request returned 404 and 158 summaries were well-formed. GitHub binding cannot exclude out-of-band Azure changes. |
-| Advisor cleanup | #332 merge `bd1c325f` | Source only; the operational basis remains the route-removal deploy, not a deployed cleanup. |
+| Advisor cleanup | #332 merge `bd1c325f` | Source only at that cut; live since 24 December 2026. |
 | Header proof | #331 merge `d439d3a2` | Regression/mutation tests, not a runtime change or universal security proof. |
 
 Prefixes above are navigation aids, not executable digest pins. For a future release obtain
