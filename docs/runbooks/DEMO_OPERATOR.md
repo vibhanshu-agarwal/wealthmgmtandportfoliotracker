@@ -80,7 +80,7 @@ guarantees. An expired keep-alive is not continuing readiness.
 2. Execute [rehearsal-read-portfolio.js](../../scripts/demo/rehearsal-read-portfolio.js) inside
    that signed-in page using the approved browser's JavaScript evaluation facility. Do not
    execute it with Node as a live reader. Never display, copy or store the token.
-3. Require `ok`, `emailMatches`, exactly **one portfolio**, **159 holdings** and **159 distinct
+3. Require `ok`, `emailMatches`, exactly **one portfolio**, **158 holdings** and **158 distinct
    tickers**, an exact quantity for each holding (`allQuantitiesExact`), and a non-null version.
    Inspect the returned quantity text; browser source support must not silently round it.
    These counts preserve the rehearsed seeded-account protocol, not a universal product rule.
@@ -89,7 +89,7 @@ guarantees. An expired keep-alive is not continuing readiness.
    newline. Record the version separately. From the repository root run:
 
    ```powershell
-   python -B scripts/demo/verify-snapshot.py <baseline-file> <holdingsSha256> 159
+   python -B scripts/demo/verify-snapshot.py <baseline-file> <holdingsSha256> 158
    ```
 
    Replace the placeholders with the private file and the digest returned by the page.
