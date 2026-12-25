@@ -71,9 +71,9 @@ additional implementations to perform.
 
 | Status | Count | Meaning |
 |---|---:|---|
-| CLOSED — fixed/completed | 12 | Delivered source or accepted completion evidence; includes deployed/live-validated price-write and advisor-route removals and the test-only header-proof delivery. Closure is limited to each item's scope/cut. |
+| CLOSED — fixed/completed | 13 | Delivered source or accepted completion evidence; includes deployed/live-validated price-write and advisor-route removals and the test-only header-proof delivery. Closure is limited to each item's scope/cut. |
 | CLOSED — superseded | 2 | The architecture/premise was retired. Do not implement the old fix plan. |
-| OPEN | 19 | The original 20 residual items, less narrow-width overflow (closed 2026-12-25). Includes deferred, parked, mitigated and partially delivered items. Advisor-cleanup follow-ups are subwork, not additional directories. |
+| OPEN | 18 | The original 20 residual items, less narrow-width overflow and public management pages (closed 2026-12-25). Includes deferred, parked, mitigated and partially delivered items. Advisor-cleanup follow-ups are subwork, not additional directories. |
 | **Total directories** | **33** | Original audit of 30 plus three source-review additions. ROUND2/ROUND3 are historical documents inside one retired item, not additional items. |
 
 Non-blocking, accepted-for-demo, not observed, and unverified are **not** synonyms for fixed.
@@ -95,7 +95,8 @@ the delivered mechanism should be implemented again. Current cloud state was not
 | [Public market-price write authorization](public-market-price-write-authorization/README.md) | #327 (`9c733f6d`), scoped deploy 36259687567 and one owner-run Gate D `REMOVED`, exit 0, with AAPL reads OK. Historical-price integrity is not certified; optional Gate E is skipped by owner decision, not performed. |
 | [Portfolio advisor cross-user authorization](portfolio-advisor-cross-user-authorization/README.md) | #329 (`6a82f3da`), scoped deploy 36285996570 attempt 1 and one owner-run Gate D `REMOVED`, exit 0; summary smoke check passed. Closed by route removal, not a cross-user exploit test or broader authorization proof. Out-of-band Azure changes are not excluded. Retained advisor-code cleanup is merged through #332, not deployed; smoke/config/seed follow-ups remain open. |
 | [Gateway user-header spoofing regression proof](gateway-user-header-spoofing-regression-proof/README.md) | Accepted `c647b6f0` merged through #331 (`d439d3a2`); 88 downstream-capture cases and scoped mutation proof. Test-only delivery, not a production change or exhaustive security certification. |
-| [Narrow-width overflow](responsive-dashboard-narrow-width-overflow/README.md) | Range badges and holdings totals footer wrap; measured 2026-12-25 with a 320px regression test. On branch `claude/frontend-fixes-2026-12-25`, not yet merged or deployed. |
+| [Narrow-width overflow](responsive-dashboard-narrow-width-overflow/README.md) | Range badges and holdings totals footer wrap; measured 2026-12-25 with a 320px regression test. |
+| [Public management pages](unauthenticated-actuator-exposure/README.md) | Gateway answers 401 on the live site (2026-12-25); the other services expose only health and info and have no public entrance. |
 
 ## Closed — superseded/no longer relevant
 
@@ -126,7 +127,6 @@ the delivered mechanism should be implemented again. Current cloud state was not
 | [Windows az.cmd KQL transport](task-8-9-windows-az-cmd-multiline-query/README.md) | Multiline shim/type/outcome defects remain despite accepted evidence replay. Harden source and Windows regressions; immutable historical NON-GO stays. |
 | [Merged-but-unapplied Terraform visibility](terraform-apply-not-automatic-on-merge/README.md) | Old incident repaired; manual apply intentional. Handoff callouts mitigate, but automated reminder/drift signal or explicit residual decision remains absent. No current unapplied delta asserted. |
 | [Terraform config authority/use audit](terraform-config-audit/README.md) | Root scan is not full consumer audit. Trace HCL/backend/workflow use; two AWS names are candidates, not proven dead config. |
-| [Actuator exposure follow-ups](unauthenticated-actuator-exposure/README.md) | Gateway source hardening **deployed**; locate/collect accepted live-negative proof, assess other services and disposition static guard. No current public-exposure assertion. |
 
 ## Demo limitations and freeze handoff
 
