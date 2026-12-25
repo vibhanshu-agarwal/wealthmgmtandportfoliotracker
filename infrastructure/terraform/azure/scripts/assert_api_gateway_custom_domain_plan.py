@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import sys
 
@@ -19,6 +20,7 @@ SPEC_A_9_14_PROFILES = (
 CUSTOM_DOMAIN_ADDR = "azurerm_container_app_custom_domain.api_gateway[0]"
 GATEWAY_ADDR = "module.api_gateway.azurerm_container_app.this"
 EXPECTED_HOSTNAME = "api.vibhanshu-ai-portfolio.dev"
+GATEWAY_KAFKA_LOGIN = {"kafka-bootstrap-servers", "kafka-sasl-username", "kafka-sasl-password"}
 CERTIFICATE_RESOURCE_TYPES = (
     "azurerm_container_app_environment_managed_certificate",
     "azurerm_container_app_environment_certificate",
@@ -193,6 +195,18 @@ def _reject_custom_domain_resources(changes: list[dict], profile: str) -> list[s
     return errors
 
 
+def _only_removes_kafka_login(change: dict) -> bool:
+    """api-gateway has no Kafka client, so taking its Kafka login away is safe. Nothing else may differ."""
+    try:
+        expected = copy.deepcopy(change["before"])
+        expected["secret"] = [s for s in expected["secret"] if s["name"] not in GATEWAY_KAFKA_LOGIN]
+        container = expected["template"][0]["container"][0]
+        container["env"] = [e for e in container["env"] if e.get("secret_name") not in GATEWAY_KAFKA_LOGIN]
+        return change["actions"] == ["update"] and change["after"] == expected != change["before"]
+    except (KeyError, IndexError, TypeError, AttributeError):
+        return False
+
+
 def _reject_gateway_resources(changes: list[dict], profile: str) -> list[str]:
     errors: list[str] = []
     for change in changes:
@@ -202,6 +216,8 @@ def _reject_gateway_resources(changes: list[dict], profile: str) -> list[str]:
         if address == GATEWAY_ADDR:
             change_body = change.get("change") or {}
             actions = list(change_body.get("actions") or [])
+            if profile == "standard" and _only_removes_kafka_login(change_body):
+                continue
             if actions and actions != ["no-op"]:
                 errors.append(
                     f"FAIL [gateway-guard] {GATEWAY_ADDR} changes under "

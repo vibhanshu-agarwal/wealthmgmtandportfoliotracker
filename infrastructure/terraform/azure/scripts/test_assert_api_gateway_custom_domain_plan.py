@@ -176,6 +176,52 @@ class AssertApiGatewayCustomDomainPlanTests(unittest.TestCase):
         errors = sut.evaluate_plan(_remove_delete(), "standard")
         self.assertTrue(any("domain-guard" in e for e in errors))
 
+    def _kafka_removal(self):
+        """The gateway loses the three Kafka entries and nothing else."""
+        after = _gateway_side(ingress=EXTERNAL_INGRESS)
+        before = copy.deepcopy(after)
+        for name in ("KAFKA_BOOTSTRAP_SERVERS", "KAFKA_SASL_USERNAME", "KAFKA_SASL_PASSWORD"):
+            secret_name = name.lower().replace("_", "-")
+            before["secret"].insert(0, {"name": secret_name, "value": SECRET})
+            before["template"][0]["container"][0]["env"].append({"name": name, "secret_name": secret_name})
+        return before, after
+
+    def _standard(self, before, after, *, actions=("update",), profile="standard"):
+        change = _gateway_rc(before=before, after=after)
+        change["change"]["actions"] = list(actions)
+        return sut.evaluate_plan({"resource_changes": [change]}, profile)
+
+    def test_removing_only_the_gateway_kafka_login_passes_under_standard(self):
+        self.assertEqual(self._standard(*self._kafka_removal()), [])
+
+    def test_kafka_removal_does_not_open_any_other_door(self):
+        before, after = self._kafka_removal()
+        extra_env = copy.deepcopy(after)
+        extra_env["template"][0]["container"][0]["env"][0]["value"] = "other"
+        other_secret = copy.deepcopy(after)
+        other_secret["secret"] = []
+        ingress = copy.deepcopy(after)
+        ingress["ingress"][0]["external_enabled"] = False
+        only_two_removed = copy.deepcopy(after)
+        only_two_removed["secret"].insert(0, before["secret"][0])
+        new_kafka_value = copy.deepcopy(before)
+        new_kafka_value["secret"][0]["value"] = "other"
+        cases = {
+            "another env value": self._standard(before, extra_env),
+            "another secret": self._standard(before, other_secret),
+            "ingress": self._standard(before, ingress),
+            "one Kafka secret left": self._standard(before, only_two_removed),
+            "changed Kafka value": self._standard(before, new_kafka_value),
+            "added back": self._standard(after, before),
+            "replacement": self._standard(before, after, actions=("delete", "create")),
+            "other profile": self._standard(before, after, profile="spec-a-9.9-enable"),
+            "no sides": self._standard(None, None),
+        }
+        for name, errors in cases.items():
+            with self.subTest(name):
+                self.assertIn("gateway-guard", "".join(errors))
+                self.assertNotIn(SECRET, "".join(errors))
+
     def test_profile_typo_fails_closed(self):
         errors = sut.evaluate_plan(_restore_create(), "api-gateway-custom-domain-restor")
         self.assertTrue(any("profile" in e for e in errors))
