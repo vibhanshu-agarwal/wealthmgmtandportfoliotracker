@@ -18,6 +18,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -256,6 +257,43 @@ class ChatControllerSliceTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.response").exists())
                     .andExpect(jsonPath("$.response", not("")));
+        }
+    }
+
+    // ── Message length limit ─────────────────────────────────────────────────────────────
+
+    @Test
+    void chat_messageOf501Characters_returns400WithoutReachingTheService() throws Exception {
+        mockMvc.perform(post("/api/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\": \"" + "a".repeat(501) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", containsString("500 characters")));
+
+        verifyNoInteractions(chatResolutionService);
+    }
+
+    @Test
+    void chat_messageOf500Characters_reachesTheService() throws Exception {
+        String message = "a".repeat(500);
+        when(chatResolutionService.handle(new ChatRequest(message, null)))
+                .thenReturn(new ChatResponse("ok"));
+
+        mockMvc.perform(post("/api/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\": \"" + message + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.response").value("ok"));
+    }
+
+    @Test
+    void chat_blankOrMissingMessage_returns200() throws Exception {
+        when(chatResolutionService.handle(any(ChatRequest.class)))
+                .thenReturn(new ChatResponse("ok"));
+
+        for (String body : List.of("{\"message\": \"   \"}", "{\"ticker\": \"AAPL\"}")) {
+            mockMvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isOk());
         }
     }
 }

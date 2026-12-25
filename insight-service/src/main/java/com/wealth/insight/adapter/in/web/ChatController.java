@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 /**
  * Stateless conversational REST endpoint for market insight queries.
  *
@@ -24,6 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/chat")
 public class ChatController {
 
+    private static final int MAX_MESSAGE_LENGTH = 500;
+
     private final AnswerChat answerChat;
 
     public ChatController(AnswerChat answerChat) {
@@ -35,7 +39,11 @@ public class ChatController {
      * ({@code POST /api/chat}, {@link ChatRequest} / {@link ChatResponse}).
      */
     @PostMapping
-    public ResponseEntity<ChatResponse> chat(@RequestBody ChatRequest request) {
+    public ResponseEntity<?> chat(@RequestBody ChatRequest request) {
+        if (request.message() != null && request.message().length() > MAX_MESSAGE_LENGTH) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "Message must be at most " + MAX_MESSAGE_LENGTH + " characters"));
+        }
         return ResponseEntity.ok(answerChat.handle(request));
     }
 }
