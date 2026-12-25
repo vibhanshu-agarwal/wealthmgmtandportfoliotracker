@@ -530,7 +530,9 @@ export function HoldingsTable() {
                     colSpan={6}
                     className="h-24 text-center text-sm text-muted-foreground"
                   >
-                    No holdings match your filter.
+                    {portfolio.holdings.length === 0
+                      ? "Your portfolio is empty. Add assets to get started."
+                      : "No holdings match your filter."}
                   </TableCell>
                 </TableRow>
               ) : (
