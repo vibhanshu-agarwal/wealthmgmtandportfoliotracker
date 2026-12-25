@@ -194,6 +194,18 @@ class AssertApiGatewayCustomDomainPlanTests(unittest.TestCase):
     def test_removing_only_the_gateway_kafka_login_passes_under_standard(self):
         self.assertEqual(self._standard(*self._kafka_removal()), [])
 
+    def test_removal_passes_in_the_shape_the_provider_plans_it(self):
+        """A changed set is planned anew: unset strings turn from "" into null and the order can change."""
+        before, after = self._kafka_removal()
+        for side in (before, after):
+            side["secret"].append({"name": "redis-url", "value": SECRET})
+            for secret in side["secret"]:
+                secret.update(identity="", key_vault_secret_id="")
+        for secret in after["secret"]:
+            secret.update(identity=None, key_vault_secret_id=None)
+        after["secret"].reverse()
+        self.assertEqual(self._standard(before, after), [])
+
     def test_kafka_removal_does_not_open_any_other_door(self):
         before, after = self._kafka_removal()
         extra_env = copy.deepcopy(after)
@@ -216,6 +228,7 @@ class AssertApiGatewayCustomDomainPlanTests(unittest.TestCase):
             "replacement": self._standard(before, after, actions=("delete", "create")),
             "other profile": self._standard(before, after, profile="spec-a-9.9-enable"),
             "no sides": self._standard(None, None),
+            "nothing removed": self._standard(after, copy.deepcopy(after)),
         }
         for name, errors in cases.items():
             with self.subTest(name):

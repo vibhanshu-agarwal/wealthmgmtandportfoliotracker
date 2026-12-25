@@ -195,14 +195,26 @@ def _reject_custom_domain_resources(changes: list[dict], profile: str) -> list[s
     return errors
 
 
+def _unset_as_null(value):
+    """The provider writes an unset string as "" or as null; that difference is no change."""
+    if isinstance(value, dict):
+        return {key: _unset_as_null(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_unset_as_null(item) for item in value]
+    return None if value == "" else value
+
+
 def _only_removes_kafka_login(change: dict) -> bool:
     """api-gateway has no Kafka client, so taking its Kafka login away is safe. Nothing else may differ."""
     try:
-        expected = copy.deepcopy(change["before"])
+        before, after = _unset_as_null(change["before"]), _unset_as_null(change["after"])
+        expected = copy.deepcopy(before)
         expected["secret"] = [s for s in expected["secret"] if s["name"] not in GATEWAY_KAFKA_LOGIN]
         container = expected["template"][0]["container"][0]
         container["env"] = [e for e in container["env"] if e.get("secret_name") not in GATEWAY_KAFKA_LOGIN]
-        return change["actions"] == ["update"] and change["after"] == expected != change["before"]
+        for side in (before, after, expected):
+            side["secret"].sort(key=lambda s: s["name"])  # a set: its order means nothing
+        return change["actions"] == ["update"] and after == expected != before
     except (KeyError, IndexError, TypeError, AttributeError):
         return False
 
