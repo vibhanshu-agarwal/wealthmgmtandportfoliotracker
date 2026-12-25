@@ -9,7 +9,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
-import org.springframework.cache.caffeine.CaffeineCacheManager;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -80,10 +79,9 @@ class AzureCacheConfigTest {
 
     @Test
     void azureProfile_cacheManagerIsRegistered() {
-        assertThat(cacheManager).isNotNull();
-        assertThat(cacheManager)
-                .as("azure profile must use Caffeine CacheManager, not a no-TTL simple manager")
-                .isInstanceOf(CaffeineCacheManager.class);
+        assertThat(cacheManager.getCache("portfolio-analytics").getNativeCache())
+                .as("azure profile must use a Caffeine cache, not a no-TTL simple one")
+                .isInstanceOf(com.github.benmanes.caffeine.cache.Cache.class);
     }
 
     @Test

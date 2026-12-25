@@ -5,6 +5,7 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.caffeine.CaffeineCacheManager;
+import org.springframework.cache.transaction.TransactionAwareCacheManagerProxy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -49,7 +50,7 @@ public class CacheConfig {
         manager.setCaffeine(
                 Caffeine.newBuilder().expireAfterWrite(TTL_SECONDS, TimeUnit.SECONDS)
         );
-        return manager;
+        return afterCommit(manager);
     }
 
     /**
@@ -66,7 +67,7 @@ public class CacheConfig {
         manager.setCaffeine(
                 Caffeine.newBuilder().expireAfterWrite(TTL_SECONDS, TimeUnit.SECONDS)
         );
-        return manager;
+        return afterCommit(manager);
     }
 
     @Bean
@@ -76,6 +77,18 @@ public class CacheConfig {
                 .entryTtl(Duration.ofSeconds(TTL_SECONDS));
         return RedisCacheManager.builder(connectionFactory)
                 .cacheDefaults(config)
+                .transactionAware()
                 .build();
+    }
+
+    /**
+     * A save clears the user's analytics. Cleared before the commit, they could be read and cached again with
+     * the old holdings.
+     *
+     * <p>shortcut: Caffeine lives in one replica, so another replica can show the old analytics until the TTL
+     * ends. Use the Redis cache if this service regularly runs with more than one.
+     */
+    private static CacheManager afterCommit(CacheManager manager) {
+        return new TransactionAwareCacheManagerProxy(manager);
     }
 }
