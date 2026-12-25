@@ -96,7 +96,7 @@ the delivered mechanism should be implemented again. Current cloud state was not
 | [Portfolio advisor cross-user authorization](portfolio-advisor-cross-user-authorization/README.md) | #329 (`6a82f3da`), scoped deploy 36285996570 attempt 1 and one owner-run Gate D `REMOVED`, exit 0; summary smoke check passed. Closed by route removal, not a cross-user exploit test or broader authorization proof. Out-of-band Azure changes are not excluded. Retained advisor-code cleanup is merged through #332, not deployed; smoke/config/seed follow-ups remain open. |
 | [Gateway user-header spoofing regression proof](gateway-user-header-spoofing-regression-proof/README.md) | Accepted `c647b6f0` merged through #331 (`d439d3a2`); 88 downstream-capture cases and scoped mutation proof. Test-only delivery, not a production change or exhaustive security certification. |
 | [Narrow-width overflow](responsive-dashboard-narrow-width-overflow/README.md) | Range badges and holdings totals footer wrap; measured 2026-12-25 with a 320px regression test. |
-| [Public management pages](unauthenticated-actuator-exposure/README.md) | Gateway answers 401 on the live site (2026-12-25); the other services expose only health and info and have no public entrance. |
+| [Public management pages](unauthenticated-actuator-exposure/README.md) | Gateway answers 401 on the live site (2026-12-25); the other services expose only health, info and (market data) metrics, and have no public entrance. |
 
 ## Closed — superseded/no longer relevant
 

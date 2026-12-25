@@ -1,7 +1,6 @@
 # Responsive dashboard: Portfolio and Overview horizontal overflow at narrow widths
 
-**Status:** Closed — fixed on branch `claude/frontend-fixes-2026-12-25` on 2026-12-25; not yet merged or
-deployed. Previously accepted for the desktop-only demo on 2026-09-20.
+**Status:** Closed — fixed on 2026-12-25. Previously accepted for the desktop-only demo on 2026-09-20.
 **Priority:** Medium
 **Implementation owner:** Claude.
 **Origin:** Phase 2 of the [demo preparation plan](../../../plans/ASSET_PICKER_DEMO_PREPARATION_PLAN.md),
@@ -12,7 +11,8 @@ observed during the Phase 2.1 responsive-shell proof (PR #297, merge commit `4f2
 Both recorded attributions were confirmed by measurement. The dashboard shell is `overflow-clip`, so
 `document.scrollingElement` never overflows; `<main>` is the page scroller, and it is what was
 measured (`scrollWidth` / `clientWidth` in px, headless Chromium, local static export, mocked API,
-five holdings, picker and reset flags on):
+five holdings, picker flag on). The demo account, which also sees the reset button, measures the same at
+320px after the fix.
 
 | Page | Width | Before | After |
 |---|---|---|---|
